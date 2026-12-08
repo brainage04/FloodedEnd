@@ -15,6 +15,7 @@ import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 public final class EndShipMooring {
+    private static final int CHUNK_LOCAL_EDGE = 15;
     private static final Identifier SHIP_TEMPLATE =
             Identifier.withDefaultNamespace("end_city/ship");
     public static final int SHIP_DRAFT = 3;
@@ -84,9 +85,9 @@ public final class EndShipMooring {
                 x - distance,
                 context.heightAccessor().getMinY(),
                 z - distance,
-                x + 15 + distance,
+                x + CHUNK_LOCAL_EDGE + distance,
                 context.heightAccessor().getMaxY(),
-                z + 15 + distance);
+                z + CHUNK_LOCAL_EDGE + distance);
     }
 
     private static boolean inside(final BoundingBox area, final BoundingBox box) {

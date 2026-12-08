@@ -28,6 +28,10 @@ public final class EndCityAtSea extends Structure {
      */
     private static final int MINIMUM_GROUND_Y = 60;
 
+    private static final int PLACEMENT_BOX_OFFSET = 7;
+    private static final int PLACEMENT_BOX_CORNER = 5;
+    private static final int PLACEMENT_BOX_NEGATIVE_CORNER = -5;
+
     public EndCityAtSea(final StructureSettings settings) {
         super(settings);
     }
@@ -36,7 +40,8 @@ public final class EndCityAtSea extends Structure {
     protected Optional<GenerationStub> findGenerationPoint(final GenerationContext context) {
         // Vanilla 26.3's cheap biome check, before any heightmap is sampled.
         if (!context.couldValidBiomeExistInTerrainColumn(
-                context.chunkPos().getBlockX(7), context.chunkPos().getBlockZ(7))) {
+                context.chunkPos().getBlockX(PLACEMENT_BOX_OFFSET),
+                context.chunkPos().getBlockZ(PLACEMENT_BOX_OFFSET))) {
             return Optional.empty();
         }
 
@@ -49,7 +54,9 @@ public final class EndCityAtSea extends Structure {
 
         final BlockPos origin =
                 new BlockPos(
-                        context.chunkPos().getBlockX(7), groundY, context.chunkPos().getBlockZ(7));
+                        context.chunkPos().getBlockX(PLACEMENT_BOX_OFFSET),
+                        groundY,
+                        context.chunkPos().getBlockZ(PLACEMENT_BOX_OFFSET));
         return Optional.of(
                 new GenerationStub(
                         origin,
@@ -64,21 +71,21 @@ public final class EndCityAtSea extends Structure {
      */
     private static int lowestGroundY(
             final GenerationContext context, final Rotation rotation, final EndOcean ocean) {
-        int dx = 5;
-        int dz = 5;
+        int dx = PLACEMENT_BOX_CORNER;
+        int dz = PLACEMENT_BOX_CORNER;
         if (rotation == Rotation.CLOCKWISE_90) {
-            dx = -5;
+            dx = PLACEMENT_BOX_NEGATIVE_CORNER;
         } else if (rotation == Rotation.CLOCKWISE_180) {
-            dx = -5;
-            dz = -5;
+            dx = PLACEMENT_BOX_NEGATIVE_CORNER;
+            dz = PLACEMENT_BOX_NEGATIVE_CORNER;
         } else if (rotation == Rotation.COUNTERCLOCKWISE_90) {
-            dz = -5;
+            dz = PLACEMENT_BOX_NEGATIVE_CORNER;
         }
 
         final Heightmap.Types heightmap =
                 ocean.flooded() ? Heightmap.Types.OCEAN_FLOOR_WG : Heightmap.Types.WORLD_SURFACE_WG;
-        final int x = context.chunkPos().getBlockX(7);
-        final int z = context.chunkPos().getBlockZ(7);
+        final int x = context.chunkPos().getBlockX(PLACEMENT_BOX_OFFSET);
+        final int z = context.chunkPos().getBlockZ(PLACEMENT_BOX_OFFSET);
         return Math.min(
                 Math.min(height(context, heightmap, x, z), height(context, heightmap, x, z + dz)),
                 Math.min(
