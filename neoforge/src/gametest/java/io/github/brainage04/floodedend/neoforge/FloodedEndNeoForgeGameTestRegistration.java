@@ -12,8 +12,8 @@ public final class FloodedEndNeoForgeGameTestRegistration {
     private FloodedEndNeoForgeGameTestRegistration() {}
 
     @SubscribeEvent
-    public static void registerTestFunctions(RegisterEvent event) {
-        FloodedEndNeoForgeGameTests tests = new FloodedEndNeoForgeGameTests();
+    public static void registerTestFunctions(final RegisterEvent event) {
+        final FloodedEndNeoForgeGameTests tests = new FloodedEndNeoForgeGameTests();
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
                 FloodedEnd.of("preset_installs_an_ocean"),

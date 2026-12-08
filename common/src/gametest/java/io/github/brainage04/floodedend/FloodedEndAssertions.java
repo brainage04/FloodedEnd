@@ -29,19 +29,19 @@ import net.minecraft.world.level.storage.WorldData;
 public final class FloodedEndAssertions {
     private FloodedEndAssertions() {}
 
-    public static void assertPresetInstallsAnOcean(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
-        var feedback = new FloodedEndBehaviorAssertions.Feedback();
-        var source = server.createCommandSourceStack().withSource(feedback);
+    public static void assertPresetInstallsAnOcean(final GameTestHelper helper) {
+        final MinecraftServer server = helper.getLevel().getServer();
+        final var feedback = new FloodedEndBehaviorAssertions.Feedback();
+        final var source = server.createCommandSourceStack().withSource(feedback);
         try {
-            RegistryOps<JsonElement> ops =
+            final RegistryOps<JsonElement> ops =
                     RegistryOps.create(JsonOps.INSTANCE, helper.getLevel().registryAccess());
             for (EndOceanPreset preset : EndOceanPreset.PRESETS) {
                 helper.assertValueEqual(
                         FloodedEndBehaviorAssertions.command(source, "preset apply " + preset.id()),
                         1,
                         "the preset command installs " + preset.id());
-                var location =
+                final var location =
                         new PackLocationInfo(
                                 "floodedend-test",
                                 Component.literal("FloodedEnd test"),
@@ -54,10 +54,10 @@ public final class FloodedEndAssertions {
                 }
                 helper.assertTrue(
                         EndOceanPreset.installed(server), "the preset writes real world data");
-                Path ocean =
+                final Path ocean =
                         EndOceanPreset.directory(server)
                                 .resolve("data/minecraft/worldgen/noise_settings/end.json");
-                NoiseGeneratorSettings settings =
+                final NoiseGeneratorSettings settings =
                         NoiseGeneratorSettings.CODEC
                                 .parse(
                                         ops,
@@ -89,9 +89,9 @@ public final class FloodedEndAssertions {
                     !feedback.contains("installed but disabled")
                             && !feedback.contains("/datapack enable"),
                     "an enabled preset is not reported disabled");
-            WorldData worldData = server.getWorldData();
-            WorldDataConfiguration original = worldData.getDataConfiguration();
-            List<String> disabled = new ArrayList<>(original.dataPacks().getDisabled());
+            final WorldData worldData = server.getWorldData();
+            final WorldDataConfiguration original = worldData.getDataConfiguration();
+            final List<String> disabled = new ArrayList<>(original.dataPacks().getDisabled());
             disabled.add("file/floodedend-preset");
             worldData.setDataConfiguration(
                     new WorldDataConfiguration(
@@ -146,12 +146,12 @@ public final class FloodedEndAssertions {
      * level. Both metadata shapes 26.2 builds wrote are covered: {@code pack_format} only (the
      * first 26.2 build) and with {@code min_format}/{@code max_format}.
      */
-    public static void assertStalePresetIsUpgradedBeforeLoading(GameTestHelper helper) {
-        RegistryOps<JsonElement> ops =
+    public static void assertStalePresetIsUpgradedBeforeLoading(final GameTestHelper helper) {
+        final RegistryOps<JsonElement> ops =
                 RegistryOps.create(JsonOps.INSTANCE, helper.getLevel().registryAccess());
         Path datapacks = null;
         try {
-            String stale;
+            final String stale;
             try (var stream =
                     FloodedEndAssertions.class.getResourceAsStream(
                             "/floodedend-gametest/end-26.2-drowned.json")) {
@@ -166,8 +166,8 @@ public final class FloodedEndAssertions {
                     "26.2's noise settings no longer decode, so an unconverted preset would stop the world loading");
 
             datapacks = Files.createTempDirectory("floodedend-stale-preset");
-            Path root = datapacks.resolve(EndOceanPreset.DIRECTORY);
-            Path ocean = root.resolve("data/minecraft/worldgen/noise_settings/end.json");
+            final Path root = datapacks.resolve(EndOceanPreset.DIRECTORY);
+            final Path ocean = root.resolve("data/minecraft/worldgen/noise_settings/end.json");
             for (String formats :
                     List.of(
                             "\"pack_format\": 107",
@@ -185,7 +185,7 @@ public final class FloodedEndAssertions {
                         EndOceanPreset.upgradeStale(datapacks),
                         Optional.of(EndOceanPreset.DROWNED),
                         "a stale preset is rewritten as the preset with its sea level");
-                var location =
+                final var location =
                         new PackLocationInfo(
                                 "floodedend-test",
                                 Component.literal("FloodedEnd test"),
@@ -196,7 +196,7 @@ public final class FloodedEndAssertions {
                             pack.getMetadataSection(PackMetadataSection.SERVER_TYPE) != null,
                             "the rewritten pack metadata decodes");
                 }
-                NoiseGeneratorSettings settings =
+                final NoiseGeneratorSettings settings =
                         NoiseGeneratorSettings.CODEC
                                 .parse(
                                         ops,

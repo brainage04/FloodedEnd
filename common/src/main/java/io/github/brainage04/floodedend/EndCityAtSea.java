@@ -28,32 +28,32 @@ public final class EndCityAtSea extends Structure {
      */
     private static final int MINIMUM_GROUND_Y = 60;
 
-    public EndCityAtSea(StructureSettings settings) {
+    public EndCityAtSea(final StructureSettings settings) {
         super(settings);
     }
 
     @Override
-    protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
+    protected Optional<GenerationStub> findGenerationPoint(final GenerationContext context) {
         // Vanilla 26.3's cheap biome check, before any heightmap is sampled.
         if (!context.couldValidBiomeExistInTerrainColumn(
                 context.chunkPos().getBlockX(7), context.chunkPos().getBlockZ(7))) {
             return Optional.empty();
         }
 
-        EndOcean ocean = EndOcean.of(context.chunkGenerator());
-        Rotation rotation = Rotation.getRandom(context.random());
-        int groundY = lowestGroundY(context, rotation, ocean);
+        final EndOcean ocean = EndOcean.of(context.chunkGenerator());
+        final Rotation rotation = Rotation.getRandom(context.random());
+        final int groundY = lowestGroundY(context, rotation, ocean);
         if (groundY < MINIMUM_GROUND_Y) {
             return Optional.empty();
         }
 
-        BlockPos origin =
+        final BlockPos origin =
                 new BlockPos(
                         context.chunkPos().getBlockX(7), groundY, context.chunkPos().getBlockZ(7));
         return Optional.of(
                 new GenerationStub(
                         origin,
-                        builder -> generatePieces(builder, origin, rotation, context, ocean)));
+                        builder -> this.generatePieces(builder, origin, rotation, context, ocean)));
     }
 
     /**
@@ -62,7 +62,8 @@ public final class EndCityAtSea extends Structure {
      * difference is which heightmap is asked: the ocean floor once the End is flooded, the world
      * surface (vanilla's choice) when it is dry.
      */
-    private static int lowestGroundY(GenerationContext context, Rotation rotation, EndOcean ocean) {
+    private static int lowestGroundY(
+            final GenerationContext context, final Rotation rotation, final EndOcean ocean) {
         int dx = 5;
         int dz = 5;
         if (rotation == Rotation.CLOCKWISE_90) {
@@ -74,10 +75,10 @@ public final class EndCityAtSea extends Structure {
             dz = -5;
         }
 
-        Heightmap.Types heightmap =
+        final Heightmap.Types heightmap =
                 ocean.flooded() ? Heightmap.Types.OCEAN_FLOOR_WG : Heightmap.Types.WORLD_SURFACE_WG;
-        int x = context.chunkPos().getBlockX(7);
-        int z = context.chunkPos().getBlockZ(7);
+        final int x = context.chunkPos().getBlockX(7);
+        final int z = context.chunkPos().getBlockZ(7);
         return Math.min(
                 Math.min(height(context, heightmap, x, z), height(context, heightmap, x, z + dz)),
                 Math.min(
@@ -85,19 +86,23 @@ public final class EndCityAtSea extends Structure {
                         height(context, heightmap, x + dx, z + dz)));
     }
 
-    private static int height(GenerationContext context, Heightmap.Types heightmap, int x, int z) {
+    private static int height(
+            final GenerationContext context,
+            final Heightmap.Types heightmap,
+            final int x,
+            final int z) {
         return context.chunkGenerator()
                 .getFirstOccupiedHeight(
                         x, z, heightmap, context.heightAccessor(), context.randomState());
     }
 
     private void generatePieces(
-            StructurePiecesBuilder builder,
-            BlockPos origin,
-            Rotation rotation,
-            GenerationContext context,
-            EndOcean ocean) {
-        List<StructurePiece> pieces = Lists.newArrayList();
+            final StructurePiecesBuilder builder,
+            final BlockPos origin,
+            final Rotation rotation,
+            final GenerationContext context,
+            final EndOcean ocean) {
+        final List<StructurePiece> pieces = Lists.newArrayList();
         EndCityPieces.startHouseTower(
                 context.structureTemplateManager(), origin, rotation, pieces, context.random());
         if (ocean.flooded()) {

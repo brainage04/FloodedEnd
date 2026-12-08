@@ -56,9 +56,10 @@ public final class FloodedEndBehaviorAssertions {
 
     private FloodedEndBehaviorAssertions() {}
 
-    public static void assertCommandsRespectPermissionsAndReportErrors(GameTestHelper helper) {
-        Feedback feedback = new Feedback();
-        CommandSourceStack source =
+    public static void assertCommandsRespectPermissionsAndReportErrors(
+            final GameTestHelper helper) {
+        final Feedback feedback = new Feedback();
+        final CommandSourceStack source =
                 helper.getLevel().getServer().createCommandSourceStack().withSource(feedback);
         try {
             command(
@@ -114,12 +115,12 @@ public final class FloodedEndBehaviorAssertions {
         helper.succeed();
     }
 
-    public static void assertGeneratedOceanAndProbe(GameTestHelper helper) {
-        ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+    public static void assertGeneratedOceanAndProbe(final GameTestHelper helper) {
+        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         helper.assertTrue(end != null, "the End is loaded");
         // Inside the central void ring, away from the island and the arrival platform.
         end.getChunk(32, 32);
-        EndOcean.Column column = EndOcean.probe(end, 512, 512);
+        final EndOcean.Column column = EndOcean.probe(end, 512, 512);
         helper.assertValueEqual(
                 column.waterSurfaceY(), OptionalInt.of(57), "generated ocean surface");
         helper.assertValueEqual(column.deepestWaterY(), OptionalInt.of(0), "generated ocean floor");
@@ -127,15 +128,15 @@ public final class FloodedEndBehaviorAssertions {
         helper.assertTrue(
                 end.getBlockState(new BlockPos(512, 58, 512)).isAir(),
                 "blocks above the sea remain air");
-        Feedback feedback = new Feedback();
-        CommandSourceStack source =
+        final Feedback feedback = new Feedback();
+        final CommandSourceStack source =
                 end.getServer()
                         .createCommandSourceStack()
                         .withSource(feedback)
                         .withLevel(end)
                         .withPosition(new net.minecraft.world.phys.Vec3(512, 64, 512));
-        BlockPos here = helper.absolutePos(BlockPos.ZERO);
-        CommandSourceStack elsewhere =
+        final BlockPos here = helper.absolutePos(BlockPos.ZERO);
+        final CommandSourceStack elsewhere =
                 source.withLevel(helper.getLevel())
                         .withPosition(net.minecraft.world.phys.Vec3.atCenterOf(here));
         try {
@@ -177,19 +178,19 @@ public final class FloodedEndBehaviorAssertions {
      * seed {@code THE_END_UNDER_WATER.md} was measured with, straight from the End's noise, and
      * logs the numbers the documentation quotes.
      */
-    public static void assertMainIslandStaysAboveTheWater(GameTestHelper helper) {
-        ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+    public static void assertMainIslandStaysAboveTheWater(final GameTestHelper helper) {
+        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         helper.assertTrue(end != null, "the End is loaded");
-        var generator = (NoiseBasedChunkGenerator) end.getChunkSource().getGenerator();
-        EndOcean ocean = EndOcean.of(end);
+        final var generator = (NoiseBasedChunkGenerator) end.getChunkSource().getGenerator();
+        final EndOcean ocean = EndOcean.of(end);
         helper.assertTrue(ocean.flooded(), "the End generates its ocean");
         for (long seed : new long[] {end.getSeed(), DOCUMENTED_SEED}) {
-            RandomState randomState =
+            final RandomState randomState =
                     RandomState.create(
                             end.registryAccess().lookupOrThrow(Registries.NOISE),
                             seed,
                             generator.generatorSettings().value());
-            List<Integer> ground = new ArrayList<>();
+            final List<Integer> ground = new ArrayList<>();
             for (int x = -40; x <= 40; x++) {
                 for (int z = -40; z <= 40; z++) {
                     if (x * x + z * z <= 40 * 40) {
@@ -198,10 +199,10 @@ public final class FloodedEndBehaviorAssertions {
                 }
             }
             ground.sort(null);
-            int min = ground.getFirst();
-            int median = ground.get(ground.size() / 2);
-            int max = ground.getLast();
-            int portal = groundY(generator, end, randomState, 0, 0);
+            final int min = ground.getFirst();
+            final int median = ground.get(ground.size() / 2);
+            final int max = ground.getLast();
+            final int portal = groundY(generator, end, randomState, 0, 0);
             FloodedEnd.LOGGER.info(
                     "FloodedEnd main island ground within 40 blocks of the exit portal, seed {}:"
                             + " min {}, median {}, max {}; ground at the portal {}; water surface {}",
@@ -223,20 +224,20 @@ public final class FloodedEndBehaviorAssertions {
     }
 
     private static int groundY(
-            NoiseBasedChunkGenerator generator,
-            ServerLevel end,
-            RandomState randomState,
-            int x,
-            int z) {
+            final NoiseBasedChunkGenerator generator,
+            final ServerLevel end,
+            final RandomState randomState,
+            final int x,
+            final int z) {
         // A heightmap height is the first y above the column's top block.
         return generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, end, randomState) - 1;
     }
 
-    public static void assertProbeHandlesDryAndCappedColumns(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos origin = helper.absolutePos(new BlockPos(1, 1, 1));
-        List<BlockState> original = new ArrayList<>();
-        BlockPos.MutableBlockPos cursor =
+    public static void assertProbeHandlesDryAndCappedColumns(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos origin = helper.absolutePos(new BlockPos(1, 1, 1));
+        final List<BlockState> original = new ArrayList<>();
+        final BlockPos.MutableBlockPos cursor =
                 new BlockPos.MutableBlockPos(origin.getX(), 0, origin.getZ());
         try {
             for (int y = level.getMinY(); y <= level.getMaxY(); y++) {
@@ -245,17 +246,17 @@ public final class FloodedEndBehaviorAssertions {
                 level.setBlock(cursor, Blocks.AIR.defaultBlockState(), 2);
             }
             helper.assertTrue(level.getMinY() < -1, "the test level builds below y=-1");
-            int top = level.getMaxY();
-            int[] waterYs = {-1, 0, top};
+            final int top = level.getMaxY();
+            final int[] waterYs = {-1, 0, top};
             for (int y : waterYs) {
                 level.setBlock(cursor.setY(y), Blocks.WATER.defaultBlockState(), 2);
             }
-            String waterOnly = EndOcean.probe(level, origin.getX(), origin.getZ()).describe();
+            final String waterOnly = EndOcean.probe(level, origin.getX(), origin.getZ()).describe();
             for (int y : waterYs) {
                 level.setBlock(cursor.setY(y), Blocks.AIR.defaultBlockState(), 2);
             }
-            String airOnly = EndOcean.probe(level, origin.getX(), origin.getZ()).describe();
-            String column = "column (" + origin.getX() + ", " + origin.getZ() + "): ";
+            final String airOnly = EndOcean.probe(level, origin.getX(), origin.getZ()).describe();
+            final String column = "column (" + origin.getX() + ", " + origin.getZ() + "): ";
             helper.assertValueEqual(
                     List.of(waterOnly, airOnly),
                     List.of(
@@ -268,14 +269,14 @@ public final class FloodedEndBehaviorAssertions {
                             column + "only air; no water"),
                     "the probe of water at y=-1, y=0 and the top build layer, then of air only");
             level.setBlock(origin, Blocks.END_STONE.defaultBlockState(), 2);
-            EndOcean.Column dry = EndOcean.probe(level, origin.getX(), origin.getZ());
+            final EndOcean.Column dry = EndOcean.probe(level, origin.getX(), origin.getZ());
             helper.assertTrue(
                     !dry.isFlooded() && dry.describe().endsWith("; no water"),
                     "dry columns report no water");
             level.setBlock(origin.above(), Blocks.WATER.defaultBlockState(), 2);
             level.setBlock(origin.above(3), Blocks.WATER.defaultBlockState(), 2);
             level.setBlock(origin.above(4), Blocks.END_STONE.defaultBlockState(), 2);
-            EndOcean.Column capped = EndOcean.probe(level, origin.getX(), origin.getZ());
+            final EndOcean.Column capped = EndOcean.probe(level, origin.getX(), origin.getZ());
             helper.assertValueEqual(capped.waterBlocks(), 2, "air gaps are not counted as water");
             helper.assertValueEqual(
                     capped.deepestWaterY(),
@@ -302,11 +303,11 @@ public final class FloodedEndBehaviorAssertions {
         helper.succeed();
     }
 
-    public static void assertShipsMoorAtBothWaterlines(GameTestHelper helper) {
-        ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
-        var generator = end.getChunkSource().getGenerator();
-        RandomState randomState = end.getChunkSource().randomState();
-        Structure.GenerationContext context =
+    public static void assertShipsMoorAtBothWaterlines(final GameTestHelper helper) {
+        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+        final var generator = end.getChunkSource().getGenerator();
+        final RandomState randomState = end.getChunkSource().randomState();
+        final Structure.GenerationContext context =
                 new Structure.GenerationContext(
                         end.registryAccess(),
                         generator,
@@ -321,21 +322,21 @@ public final class FloodedEndBehaviorAssertions {
                         biome -> true);
         for (Rotation rotation : Rotation.values()) {
             for (EndOceanPreset preset : EndOceanPreset.PRESETS) {
-                var ship =
+                final var ship =
                         new EndCityPieces.EndCityPiece(
                                 end.getStructureTemplateManager(),
                                 "ship",
                                 new BlockPos(512, 120, 512),
                                 rotation,
                                 true);
-                var tower =
+                final var tower =
                         new EndCityPieces.EndCityPiece(
                                 end.getStructureTemplateManager(),
                                 "base_floor",
                                 new BlockPos(512, 64, 512),
                                 rotation,
                                 true);
-                BlockPos towerPosition = tower.templatePosition();
+                final BlockPos towerPosition = tower.templatePosition();
                 EndShipMooring.moor(
                         context,
                         List.of(ship, tower),
@@ -350,27 +351,27 @@ public final class FloodedEndBehaviorAssertions {
                         "mooring does not move city towers");
             }
         }
-        var outside =
+        final var outside =
                 new EndCityPieces.EndCityPiece(
                         end.getStructureTemplateManager(),
                         "ship",
                         new BlockPos(1024, 120, 1024),
                         Rotation.NONE,
                         true);
-        BlockPos position = outside.templatePosition();
+        final BlockPos position = outside.templatePosition();
         EndShipMooring.moor(context, List.<StructurePiece>of(outside), EndOcean.of(end));
         helper.assertValueEqual(
                 outside.templatePosition(),
                 position,
                 "a ship with no placeable mooring stays at its original position");
-        var aboveBuildHeight =
+        final var aboveBuildHeight =
                 new EndCityPieces.EndCityPiece(
                         end.getStructureTemplateManager(),
                         "ship",
                         new BlockPos(512, 120, 512),
                         Rotation.NONE,
                         true);
-        BlockPos skyPosition = aboveBuildHeight.templatePosition();
+        final BlockPos skyPosition = aboveBuildHeight.templatePosition();
         EndShipMooring.moor(
                 context,
                 List.<StructurePiece>of(aboveBuildHeight),
@@ -379,7 +380,7 @@ public final class FloodedEndBehaviorAssertions {
                 aboveBuildHeight.templatePosition(),
                 skyPosition,
                 "a ship whose moored hull would reach above the build height stays where it is");
-        var coast =
+        final var coast =
                 new Structure.GenerationContext(
                         end.registryAccess(),
                         generator,
@@ -395,7 +396,7 @@ public final class FloodedEndBehaviorAssertions {
         int moored = 0;
         for (Rotation rotation : Rotation.values()) {
             for (int x : new int[] {64, 96}) {
-                var ship =
+                final var ship =
                         new EndCityPieces.EndCityPiece(
                                 end.getStructureTemplateManager(),
                                 "ship",
@@ -403,14 +404,14 @@ public final class FloodedEndBehaviorAssertions {
                                 rotation,
                                 true);
                 EndShipMooring.moor(coast, List.of(ship), EndOcean.of(end));
-                var hull = ship.getBoundingBox();
+                final var hull = ship.getBoundingBox();
                 if (hull.minY() != 54) {
                     continue;
                 }
                 moored++;
                 for (int hullX = hull.minX(); hullX <= hull.maxX(); hullX++) {
                     for (int hullZ = hull.minZ(); hullZ <= hull.maxZ(); hullZ++) {
-                        int ground =
+                        final int ground =
                                 generator.getFirstOccupiedHeight(
                                         hullX,
                                         hullZ,
@@ -430,9 +431,9 @@ public final class FloodedEndBehaviorAssertions {
         helper.succeed();
     }
 
-    public static void assertCityGenerationPreservesDryVanilla(GameTestHelper helper) {
-        ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
-        var city =
+    public static void assertCityGenerationPreservesDryVanilla(final GameTestHelper helper) {
+        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+        final var city =
                 (EndCityAtSea)
                         end.registryAccess()
                                 .lookupOrThrow(Registries.STRUCTURE)
@@ -441,20 +442,21 @@ public final class FloodedEndBehaviorAssertions {
                                                 Registries.STRUCTURE,
                                                 Identifier.withDefaultNamespace("end_city")))
                                 .value();
-        var vanilla =
+        final var vanilla =
                 new EndCityStructure(
                         new Structure.StructureSettings(
                                 city.biomes(),
                                 city.spawnOverrides(),
                                 city.step(),
                                 city.terrainAdaptation()));
-        var flooded = (NoiseBasedChunkGenerator) end.getChunkSource().getGenerator();
-        var settings = flooded.generatorSettings().value();
+        final var flooded = (NoiseBasedChunkGenerator) end.getChunkSource().getGenerator();
+        final var settings = flooded.generatorSettings().value();
         // The record's disableMobGeneration accessor is deprecated with no replacement
         // (NoiseGeneratorSettings.java:32 in 26.3), so the dry copy goes through the codec, which
         // still carries that field.
-        RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, end.registryAccess());
-        JsonObject dryJson =
+        final RegistryOps<JsonElement> ops =
+                RegistryOps.create(JsonOps.INSTANCE, end.registryAccess());
+        final JsonObject dryJson =
                 NoiseGeneratorSettings.DIRECT_CODEC
                         .encodeStart(ops, settings)
                         .getOrThrow(error -> new AssertionError("encode End settings: " + error))
@@ -465,21 +467,21 @@ public final class FloodedEndBehaviorAssertions {
                         .encodeStart(ops, Blocks.AIR.defaultBlockState())
                         .getOrThrow(error -> new AssertionError("encode air: " + error)));
         dryJson.addProperty("sea_level", 0);
-        var drySettings =
+        final var drySettings =
                 NoiseGeneratorSettings.DIRECT_CODEC
                         .parse(ops, dryJson)
                         .getOrThrow(error -> new AssertionError("decode dry settings: " + error));
-        var dry =
+        final var dry =
                 new NoiseBasedChunkGenerator(flooded.getBiomeSource(), Holder.direct(drySettings));
         int ships = 0;
         for (int seed = 0; seed < 16; seed++) {
-            var expected =
+            final var expected =
                     vanilla.findGenerationPoint(cityContext(end, dry, seed))
                             .orElseThrow()
                             .getPiecesBuilder()
                             .build()
                             .pieces();
-            var actual =
+            final var actual =
                     city.findGenerationPoint(cityContext(end, dry, seed))
                             .orElseThrow()
                             .getPiecesBuilder()
@@ -493,7 +495,7 @@ public final class FloodedEndBehaviorAssertions {
                         expected.get(i).getBoundingBox().toString(),
                         "dry End keeps every vanilla piece in place");
             }
-            var wet =
+            final var wet =
                     city.findGenerationPoint(cityContext(end, flooded, seed))
                             .orElseThrow()
                             .getPiecesBuilder()
@@ -502,7 +504,7 @@ public final class FloodedEndBehaviorAssertions {
             helper.assertValueEqual(
                     wet.size(), expected.size(), "flooding preserves the city's pieces");
             for (int i = 0; i < wet.size(); i++) {
-                var piece =
+                final var piece =
                         (net.minecraft.world.level.levelgen.structure.TemplateStructurePiece)
                                 wet.get(i);
                 if (piece.template()
@@ -530,35 +532,36 @@ public final class FloodedEndBehaviorAssertions {
      * city's ship is, grows vanilla's island feature over it and compares every block of the hull's
      * box with the state it had before the island.
      */
-    public static void assertSmallEndIslandsKeepOutOfShips(GameTestHelper helper) {
-        ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
-        RegistryAccess access = end.registryAccess();
-        Structure city = cityStructure(access);
-        Feature island = islandFeature(access);
-        StructureTemplateManager templates = end.getStructureTemplateManager();
-        StructureTemplate ship =
+    public static void assertSmallEndIslandsKeepOutOfShips(final GameTestHelper helper) {
+        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+        final RegistryAccess access = end.registryAccess();
+        final Structure city = cityStructure(access);
+        final Feature island = islandFeature(access);
+        final StructureTemplateManager templates = end.getStructureTemplateManager();
+        final StructureTemplate ship =
                 templates.getOrCreate(Identifier.withDefaultNamespace("end_city/ship"));
-        StructurePlaceSettings settings = new StructurePlaceSettings().setIgnoreEntities(true);
+        final StructurePlaceSettings settings =
+                new StructurePlaceSettings().setIgnoreEntities(true);
         // Far above the End's terrain and clear of the GameTest structures.
-        BlockPos position = new BlockPos(20000, 150, 20000);
-        ChunkPos chunkPos =
+        final BlockPos position = new BlockPos(20000, 150, 20000);
+        final ChunkPos chunkPos =
                 new ChunkPos(
                         SectionPos.blockToSectionCoord(position.getX()),
                         SectionPos.blockToSectionCoord(position.getZ()));
-        ChunkAccess chunk = end.getChunk(chunkPos.x(), chunkPos.z());
-        Map<Structure, StructureStart> previousStarts = new HashMap<>(chunk.getAllStarts());
-        var piece =
+        final ChunkAccess chunk = end.getChunk(chunkPos.x(), chunkPos.z());
+        final Map<Structure, StructureStart> previousStarts = new HashMap<>(chunk.getAllStarts());
+        final var piece =
                 new EndCityPieces.EndCityPiece(templates, "ship", position, Rotation.NONE, true);
-        BoundingBox hull = piece.getBoundingBox();
+        final BoundingBox hull = piece.getBoundingBox();
         // At the hull's edge, so part of the island lands outside the ship and part inside it.
-        BlockPos islandOrigin =
+        final BlockPos islandOrigin =
                 new BlockPos(hull.minX() + 2, hull.minY() + 4, hull.getCenter().getZ());
         try {
             ship.placeInWorld(end, position, position, settings, RandomSource.create(1), 2);
             chunk.setStartForStructure(
                     city,
                     new StructureStart(city, chunkPos, 0, new PiecesContainer(List.of(piece))));
-            List<BlockState> hullBefore = hullStates(end, hull);
+            final List<BlockState> hullBefore = hullStates(end, hull);
             int hullBlocks = 0;
             for (BlockState state : hullBefore) {
                 if (!state.isAir()) {
@@ -567,13 +570,13 @@ public final class FloodedEndBehaviorAssertions {
             }
             helper.assertTrue(
                     hullBlocks > 500, "the ship template is in the world before the island runs");
-            int endStoneBefore = endStoneOutside(end, islandOrigin, hull);
+            final int endStoneBefore = endStoneOutside(end, islandOrigin, hull);
 
             island.place(
                     end, end.getChunkSource().getGenerator(), RandomSource.create(2), islandOrigin);
 
-            List<BlockState> hullAfter = hullStates(end, hull);
-            List<String> changed = new ArrayList<>();
+            final List<BlockState> hullAfter = hullStates(end, hull);
+            final List<String> changed = new ArrayList<>();
             for (int i = 0; i < hullBefore.size(); i++) {
                 if (!hullBefore.get(i).equals(hullAfter.get(i))) {
                     changed.add(hullBefore.get(i) + " became " + hullAfter.get(i));
@@ -602,32 +605,34 @@ public final class FloodedEndBehaviorAssertions {
      * city's start is one chunk farther from the island than the scan reaches ({@link
      * EndShipMooring}), so the island must leave that chunk to the structures it holds.
      */
-    public static void assertIslandKeepsOutOfChunkWhoseStartIsBeyondTheScan(GameTestHelper helper) {
-        ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
-        RegistryAccess access = end.registryAccess();
-        Structure city = cityStructure(access);
-        Feature island = islandFeature(access);
-        StructureTemplateManager templates = end.getStructureTemplateManager();
-        StructureTemplate ship =
+    public static void assertIslandKeepsOutOfChunkWhoseStartIsBeyondTheScan(
+            final GameTestHelper helper) {
+        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+        final RegistryAccess access = end.registryAccess();
+        final Structure city = cityStructure(access);
+        final Feature island = islandFeature(access);
+        final StructureTemplateManager templates = end.getStructureTemplateManager();
+        final StructureTemplate ship =
                 templates.getOrCreate(Identifier.withDefaultNamespace("end_city/ship"));
-        StructurePlaceSettings settings = new StructurePlaceSettings().setIgnoreEntities(true);
+        final StructurePlaceSettings settings =
+                new StructurePlaceSettings().setIgnoreEntities(true);
         // The chunk one east of the island's own; the island's origin sits on its west border.
-        ChunkPos written = new ChunkPos(1270, 1270);
-        BlockPos position = new BlockPos(written.getMinBlockX(), 150, written.getMinBlockZ());
-        ChunkAccess writtenChunk = end.getChunk(written.x(), written.z());
-        Map<Structure, StructureStart> previousWrittenStarts =
+        final ChunkPos written = new ChunkPos(1270, 1270);
+        final BlockPos position = new BlockPos(written.getMinBlockX(), 150, written.getMinBlockZ());
+        final ChunkAccess writtenChunk = end.getChunk(written.x(), written.z());
+        final Map<Structure, StructureStart> previousWrittenStarts =
                 new HashMap<>(writtenChunk.getAllStarts());
-        var piece =
+        final var piece =
                 new EndCityPieces.EndCityPiece(templates, "ship", position, Rotation.NONE, true);
-        BoundingBox hull = piece.getBoundingBox();
+        final BoundingBox hull = piece.getBoundingBox();
         // A mooring shift of the whole structure distance puts the start nine chunks from the
         // island's own chunk, one past the reach of every scan.
-        ChunkPos startPos =
+        final ChunkPos startPos =
                 new ChunkPos(written.x() + ChunkStatus.MAX_STRUCTURE_DISTANCE, written.z());
-        ChunkAccess startChunk = end.getChunk(startPos.x(), startPos.z());
-        Map<Structure, StructureStart> previousStartChunkStarts =
+        final ChunkAccess startChunk = end.getChunk(startPos.x(), startPos.z());
+        final Map<Structure, StructureStart> previousStartChunkStarts =
                 new HashMap<>(startChunk.getAllStarts());
-        BlockPos islandOrigin =
+        final BlockPos islandOrigin =
                 new BlockPos(
                         written.getMinBlockX() - 1, hull.minY() + 4, written.getMinBlockZ() + 8);
         try {
@@ -637,7 +642,7 @@ public final class FloodedEndBehaviorAssertions {
                     new StructureStart(city, startPos, 0, new PiecesContainer(List.of(piece))));
             // What the level's own generation writes for a start whose box reaches the chunk.
             writtenChunk.addReferenceForStructure(city, startPos.pack());
-            List<BlockState> hullBefore = hullStates(end, hull);
+            final List<BlockState> hullBefore = hullStates(end, hull);
             int hullBlocks = 0;
             for (BlockState state : hullBefore) {
                 if (!state.isAir()) {
@@ -646,13 +651,13 @@ public final class FloodedEndBehaviorAssertions {
             }
             helper.assertTrue(
                     hullBlocks > 500, "the ship template is in the world before the island runs");
-            int endStoneBefore = endStoneOutside(end, islandOrigin, hull);
+            final int endStoneBefore = endStoneOutside(end, islandOrigin, hull);
 
             island.place(
                     end, end.getChunkSource().getGenerator(), RandomSource.create(2), islandOrigin);
 
-            List<BlockState> hullAfter = hullStates(end, hull);
-            List<String> changed = new ArrayList<>();
+            final List<BlockState> hullAfter = hullStates(end, hull);
+            final List<String> changed = new ArrayList<>();
             for (int i = 0; i < hullBefore.size(); i++) {
                 if (!hullBefore.get(i).equals(hullAfter.get(i))) {
                     changed.add(hullBefore.get(i) + " became " + hullAfter.get(i));
@@ -675,7 +680,7 @@ public final class FloodedEndBehaviorAssertions {
         helper.succeed();
     }
 
-    private static Structure cityStructure(RegistryAccess access) {
+    private static Structure cityStructure(final RegistryAccess access) {
         return access.lookupOrThrow(Registries.STRUCTURE)
                 .getOrThrow(
                         ResourceKey.create(
@@ -683,7 +688,7 @@ public final class FloodedEndBehaviorAssertions {
                 .value();
     }
 
-    private static Feature islandFeature(RegistryAccess access) {
+    private static Feature islandFeature(final RegistryAccess access) {
         return access.lookupOrThrow(Registries.FEATURE)
                 .getOrThrow(
                         ResourceKey.create(
@@ -691,9 +696,9 @@ public final class FloodedEndBehaviorAssertions {
                 .value();
     }
 
-    private static List<BlockState> hullStates(ServerLevel level, BoundingBox box) {
-        List<BlockState> states = new ArrayList<>();
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+    private static List<BlockState> hullStates(final ServerLevel level, final BoundingBox box) {
+        final List<BlockState> states = new ArrayList<>();
+        final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int y = box.minY(); y <= box.maxY(); y++) {
             for (int z = box.minZ(); z <= box.maxZ(); z++) {
                 for (int x = box.minX(); x <= box.maxX(); x++) {
@@ -708,13 +713,14 @@ public final class FloodedEndBehaviorAssertions {
      * End stone in the island's blob outside the ship, so the test fails if the island stops
      * placing blocks at all instead of only inside the ship.
      */
-    private static int endStoneOutside(ServerLevel level, BlockPos islandOrigin, BoundingBox hull) {
+    private static int endStoneOutside(
+            final ServerLevel level, final BlockPos islandOrigin, final BoundingBox hull) {
         int endStone = 0;
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int y = islandOrigin.getY() - 12; y <= islandOrigin.getY(); y++) {
             for (int z = islandOrigin.getZ() - 8; z <= islandOrigin.getZ() + 8; z++) {
                 for (int x = islandOrigin.getX() - 8; x <= islandOrigin.getX() + 8; x++) {
-                    BlockPos pos = cursor.set(x, y, z);
+                    final BlockPos pos = cursor.set(x, y, z);
                     if (!hull.isInside(pos) && level.getBlockState(pos).is(Blocks.END_STONE)) {
                         endStone++;
                     }
@@ -724,8 +730,8 @@ public final class FloodedEndBehaviorAssertions {
         return endStone;
     }
 
-    private static void clear(ServerLevel level, BoundingBox box) {
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+    private static void clear(final ServerLevel level, final BoundingBox box) {
+        final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int y = box.minY(); y <= box.maxY(); y++) {
             for (int z = box.minZ(); z <= box.maxZ(); z++) {
                 for (int x = box.minX(); x <= box.maxX(); x++) {
@@ -736,8 +742,8 @@ public final class FloodedEndBehaviorAssertions {
     }
 
     private static Structure.GenerationContext cityContext(
-            ServerLevel end, ChunkGenerator generator, long seed) {
-        RandomState randomState = end.getChunkSource().randomState();
+            final ServerLevel end, final ChunkGenerator generator, final long seed) {
+        final RandomState randomState = end.getChunkSource().randomState();
         return new Structure.GenerationContext(
                 end.registryAccess(),
                 generator,
@@ -751,7 +757,8 @@ public final class FloodedEndBehaviorAssertions {
                 biome -> true);
     }
 
-    static int command(CommandSourceStack source, String arguments) throws CommandSyntaxException {
+    static int command(final CommandSourceStack source, final String arguments)
+            throws CommandSyntaxException {
         return source.getServer()
                 .getCommands()
                 .getDispatcher()
@@ -762,12 +769,12 @@ public final class FloodedEndBehaviorAssertions {
         private final List<String> messages = new ArrayList<>();
 
         @Override
-        public void sendSystemMessage(Component message) {
-            messages.add(message.getString());
+        public void sendSystemMessage(final Component message) {
+            this.messages.add(message.getString());
         }
 
-        boolean contains(String text) {
-            return messages.stream().anyMatch(message -> message.contains(text));
+        boolean contains(final String text) {
+            return this.messages.stream().anyMatch(message -> message.contains(text));
         }
 
         @Override

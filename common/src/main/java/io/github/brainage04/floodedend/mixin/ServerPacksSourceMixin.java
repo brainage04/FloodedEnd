@@ -21,9 +21,9 @@ public class ServerPacksSourceMixin {
             method =
                     "createPackRepository(Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;)Lnet/minecraft/server/packs/repository/PackRepository;",
             at = @At("HEAD"))
-    private static void floodedend$upgradeStalePreset(
-            LevelStorageSource.LevelStorageAccess access,
-            CallbackInfoReturnable<PackRepository> cir) {
+    private static void createPackRepository$upgradeStalePreset(
+            final LevelStorageSource.LevelStorageAccess access,
+            final CallbackInfoReturnable<PackRepository> cir) {
         EndOceanPreset.upgradeStaleOnLoad(access.getLevelPath(LevelResource.DATAPACK_DIR));
     }
 }
