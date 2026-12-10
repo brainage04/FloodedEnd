@@ -28,7 +28,17 @@ public final class EndCityAtSea extends Structure {
      */
     private static final int MINIMUM_GROUND_Y = 60;
 
+    /**
+     * The block offset inside the chunk that vanilla places a city at (EndCityStructure.java:27-28,
+     * 26.3 sources). The data-driven API does not apply, because the value is hard-coded in
+     * vanilla's own placement and this class must reproduce it exactly.
+     */
     private static final int CHUNK_PLACEMENT_OFFSET = 7;
+
+    /**
+     * How far each corner of the placement box lies from the placement block, as in vanilla's
+     * {@code Structure#getLowestYIn5by5Box} (Structure.java:180-190, 26.3 sources).
+     */
     private static final int PLACEMENT_BOX_REACH = 5;
 
     public EndCityAtSea(final StructureSettings settings) {

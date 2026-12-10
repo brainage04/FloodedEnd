@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -15,8 +16,6 @@ import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 public final class EndShipMooring {
-    private static final int LAST_BLOCK_IN_CHUNK = 15;
-
     private static final Identifier SHIP_TEMPLATE =
             Identifier.withDefaultNamespace("end_city/ship");
     public static final int SHIP_DRAFT = 3;
@@ -81,14 +80,14 @@ public final class EndShipMooring {
         final ChunkPos chunk = context.chunkPos();
         final int x = chunk.getMinBlockX();
         final int z = chunk.getMinBlockZ();
-        final int distance = ChunkStatus.MAX_STRUCTURE_DISTANCE * 16;
+        final int distance = ChunkStatus.MAX_STRUCTURE_DISTANCE * SectionPos.SECTION_SIZE;
         return new BoundingBox(
                 x - distance,
                 context.heightAccessor().getMinY(),
                 z - distance,
-                x + LAST_BLOCK_IN_CHUNK + distance,
+                x + SectionPos.SECTION_SIZE - 1 + distance,
                 context.heightAccessor().getMaxY(),
-                z + LAST_BLOCK_IN_CHUNK + distance);
+                z + SectionPos.SECTION_SIZE - 1 + distance);
     }
 
     private static boolean inside(final BoundingBox area, final BoundingBox box) {
