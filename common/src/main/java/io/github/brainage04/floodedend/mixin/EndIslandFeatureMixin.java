@@ -26,22 +26,22 @@ public class EndIslandFeatureMixin {
             new ThreadLocal<>();
 
     @Inject(method = "place", at = @At("HEAD"))
-    private void floodedend$readStructures(
-            WorldGenLevel level,
-            ChunkGenerator generator,
-            RandomSource random,
-            BlockPos origin,
-            CallbackInfoReturnable<Boolean> cir) {
+    private void place$readStructures(
+            final WorldGenLevel level,
+            final ChunkGenerator generator,
+            final RandomSource random,
+            final BlockPos origin,
+            final CallbackInfoReturnable<Boolean> cir) {
         floodedend$keepOut.set(EndIslandStructures.keepOut(level, origin));
     }
 
     @Inject(method = "place", at = @At("RETURN"))
-    private void floodedend$forgetStructures(
-            WorldGenLevel level,
-            ChunkGenerator generator,
-            RandomSource random,
-            BlockPos origin,
-            CallbackInfoReturnable<Boolean> cir) {
+    private void place$forgetStructures(
+            final WorldGenLevel level,
+            final ChunkGenerator generator,
+            final RandomSource random,
+            final BlockPos origin,
+            final CallbackInfoReturnable<Boolean> cir) {
         floodedend$keepOut.remove();
     }
 
@@ -52,9 +52,12 @@ public class EndIslandFeatureMixin {
                             value = "INVOKE",
                             target =
                                     "Lnet/minecraft/world/level/levelgen/feature/EndIslandFeature;setBlock(Lnet/minecraft/world/level/LevelWriter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V"))
-    private void floodedend$keepStructures(
-            EndIslandFeature feature, LevelWriter writer, BlockPos pos, BlockState state) {
-        EndIslandStructures.KeepOut keepOut = floodedend$keepOut.get();
+    private void place$keepStructures(
+            final EndIslandFeature feature,
+            final LevelWriter writer,
+            final BlockPos pos,
+            final BlockState state) {
+        final EndIslandStructures.KeepOut keepOut = floodedend$keepOut.get();
         if (keepOut != null && keepOut.blocks(pos)) {
             return;
         }

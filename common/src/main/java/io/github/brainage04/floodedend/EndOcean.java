@@ -19,7 +19,7 @@ public record EndOcean(int seaLevel, BlockState fluid, boolean aquifersEnabled) 
     /** Water fills every y below the sea level, so the topmost water block sits one below it. */
     public static final int SURFACE_BELOW_SEA_LEVEL = 1;
 
-    public static EndOcean of(ServerLevel level) {
+    public static EndOcean of(final ServerLevel level) {
         return of(level.getChunkSource().getGenerator());
     }
 
@@ -31,9 +31,9 @@ public record EndOcean(int seaLevel, BlockState fluid, boolean aquifersEnabled) 
      * ocean, even one that places End biomes over water, such as the Single Biome world type set to
      * an End biome, which generates from the Overworld's settings ({@code WorldPresets.java:150}).
      */
-    public static EndOcean of(ChunkGenerator generator) {
+    public static EndOcean of(final ChunkGenerator generator) {
         if (generatesFromEndSettings(generator)) {
-            NoiseGeneratorSettings settings =
+            final NoiseGeneratorSettings settings =
                     ((NoiseBasedChunkGenerator) generator).generatorSettings().value();
             return new EndOcean(
                     settings.seaLevel(), settings.defaultFluid(), settings.aquifers().isPresent());
@@ -42,37 +42,37 @@ public record EndOcean(int seaLevel, BlockState fluid, boolean aquifersEnabled) 
         return new EndOcean(0, Blocks.AIR.defaultBlockState(), false);
     }
 
-    public static boolean generatesFromEndSettings(ChunkGenerator generator) {
+    public static boolean generatesFromEndSettings(final ChunkGenerator generator) {
         return generator instanceof NoiseBasedChunkGenerator noise
                 && noise.stable(NoiseGeneratorSettings.END);
     }
 
     public boolean flooded() {
-        return seaLevel > 0 && fluid.is(Blocks.WATER);
+        return this.seaLevel > 0 && this.fluid.is(Blocks.WATER);
     }
 
     public int waterSurfaceY() {
-        return seaLevel - SURFACE_BELOW_SEA_LEVEL;
+        return this.seaLevel - SURFACE_BELOW_SEA_LEVEL;
     }
 
     public String fluidName() {
-        return BuiltInRegistries.BLOCK.getKey(fluid.getBlock()).toString();
+        return BuiltInRegistries.BLOCK.getKey(this.fluid.getBlock()).toString();
     }
 
     public String describe() {
         return "End sea level "
-                + seaLevel
+                + this.seaLevel
                 + ", default fluid "
-                + fluidName()
+                + this.fluidName()
                 + ", aquifers "
-                + (aquifersEnabled ? "enabled" : "disabled")
+                + (this.aquifersEnabled ? "enabled" : "disabled")
                 + ", water surface y="
-                + waterSurfaceY();
+                + this.waterSurfaceY();
     }
 
-    public static Column probe(ServerLevel level, int x, int z) {
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(x, 0, z);
-        int none = level.getMinY() - 1;
+    public static Column probe(final ServerLevel level, final int x, final int z) {
+        final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(x, 0, z);
+        final int none = level.getMinY() - 1;
         int surfaceY = none;
         int waterSurfaceY = none;
         int deepestWaterY = none;
@@ -82,7 +82,7 @@ public record EndOcean(int seaLevel, BlockState fluid, boolean aquifersEnabled) 
         BlockState land = Blocks.AIR.defaultBlockState();
 
         for (int y = level.getMinY(); y <= level.getMaxY(); y++) {
-            BlockState state = level.getBlockState(cursor.set(x, y, z));
+            final BlockState state = level.getBlockState(cursor.set(x, y, z));
             if (state.isAir()) {
                 continue;
             }
@@ -114,11 +114,11 @@ public record EndOcean(int seaLevel, BlockState fluid, boolean aquifersEnabled) 
                 name(land));
     }
 
-    private static OptionalInt found(int y, int none) {
+    private static OptionalInt found(final int y, final int none) {
         return y == none ? OptionalInt.empty() : OptionalInt.of(y);
     }
 
-    private static String name(BlockState state) {
+    private static String name(final BlockState state) {
         return BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
     }
 
@@ -133,33 +133,39 @@ public record EndOcean(int seaLevel, BlockState fluid, boolean aquifersEnabled) 
             OptionalInt landY,
             String land) {
         public boolean isFlooded() {
-            return waterBlocks > 0;
+            return this.waterBlocks > 0;
         }
 
         public String describe() {
-            String column =
+            final String column =
                     "column ("
-                            + x
+                            + this.x
                             + ", "
-                            + z
+                            + this.z
                             + "): "
-                            + (surfaceY.isPresent()
-                                    ? "surface " + surface + " at y=" + surfaceY.getAsInt()
+                            + (this.surfaceY.isPresent()
+                                    ? "surface "
+                                            + this.surface
+                                            + " at y="
+                                            + this.surfaceY.getAsInt()
                                     : "only air");
-            if (!isFlooded()) {
+            if (!this.isFlooded()) {
                 return column + "; no water";
             }
 
             return column
                     + "; water "
-                    + waterBlocks
+                    + this.waterBlocks
                     + " blocks from y="
-                    + deepestWaterY.getAsInt()
+                    + this.deepestWaterY.getAsInt()
                     + " to y="
-                    + waterSurfaceY.getAsInt()
+                    + this.waterSurfaceY.getAsInt()
                     + "; "
-                    + (landY.isPresent()
-                            ? "highest non-water block " + land + " at y=" + landY.getAsInt()
+                    + (this.landY.isPresent()
+                            ? "highest non-water block "
+                                    + this.land
+                                    + " at y="
+                                    + this.landY.getAsInt()
                             : "no non-water block");
         }
     }

@@ -50,37 +50,37 @@ public final class FloodedEndGenerationAssertions {
      * Highlands generates them, are not the flooded End: their End cities must be vanilla's, also
      * where vanilla stands a city on the water of the Overworld's sea.
      */
-    public static void assertEndCityOutsideTheEndStaysVanilla(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        RegistryAccess access = level.registryAccess();
-        EndCityAtSea city = endCity(access);
-        EndCityStructure vanilla = vanillaCity(city);
-        Holder<NoiseGeneratorSettings> overworld =
+    public static void assertEndCityOutsideTheEndStaysVanilla(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final RegistryAccess access = level.registryAccess();
+        final EndCityAtSea city = endCity(access);
+        final EndCityStructure vanilla = vanillaCity(city);
+        final Holder<NoiseGeneratorSettings> overworld =
                 access.lookupOrThrow(Registries.NOISE_SETTINGS)
                         .getOrThrow(NoiseGeneratorSettings.OVERWORLD);
-        var generator =
+        final var generator =
                 new NoiseBasedChunkGenerator(
                         new FixedBiomeSource(
                                 access.lookupOrThrow(Registries.BIOME)
                                         .getOrThrow(Biomes.END_HIGHLANDS)),
                         overworld);
-        RandomState randomState =
+        final RandomState randomState =
                 RandomState.create(
                         access.lookupOrThrow(Registries.NOISE),
                         FloodedEndBehaviorAssertions.DOCUMENTED_SEED,
                         overworld.value());
-        StructureTemplateManager templates = level.getStructureTemplateManager();
-        StructureTemplate ship = templates.getOrCreate(SHIP);
+        final StructureTemplateManager templates = level.getStructureTemplateManager();
+        final StructureTemplate ship = templates.getOrCreate(SHIP);
         int cities = 0;
         int onWater = 0;
         int ships = 0;
         for (int x = -96; x <= 96; x += 16) {
             for (int z = -96; z <= 96; z += 16) {
-                ChunkPos chunk = new ChunkPos(x, z);
-                var expected =
+                final ChunkPos chunk = new ChunkPos(x, z);
+                final var expected =
                         vanilla.findGenerationPoint(
                                 context(access, generator, randomState, templates, level, chunk));
-                var actual =
+                final var actual =
                         city.findGenerationPoint(
                                 context(access, generator, randomState, templates, level, chunk));
                 helper.assertValueEqual(
@@ -92,7 +92,7 @@ public final class FloodedEndGenerationAssertions {
                 }
 
                 cities++;
-                List<StructurePiece> expectedPieces =
+                final List<StructurePiece> expectedPieces =
                         expected.get().getPiecesBuilder().build().pieces();
                 helper.assertValueEqual(
                         boxes(actual.orElseThrow().getPiecesBuilder().build().pieces()),
@@ -106,8 +106,8 @@ public final class FloodedEndGenerationAssertions {
                                                         piece instanceof TemplateStructurePiece t
                                                                 && t.template() == ship)
                                         .count();
-                int blockX = chunk.getBlockX(7);
-                int blockZ = chunk.getBlockZ(7);
+                final int blockX = chunk.getBlockX(7);
+                final int blockZ = chunk.getBlockZ(7);
                 if (generator.getFirstOccupiedHeight(
                                 blockX, blockZ, Heightmap.Types.OCEAN_FLOOR_WG, level, randomState)
                         < generator.getFirstOccupiedHeight(
@@ -135,12 +135,13 @@ public final class FloodedEndGenerationAssertions {
      * differ from the vanilla data pack's copy in the fluid and the sea level only, so a Minecraft
      * update that changes the End's terrain fails here instead of being silently overridden.
      */
-    public static void assertShippedEndSettingsFollowVanilla(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
-        ServerLevel end = server.getLevel(Level.END);
-        RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, end.registryAccess());
-        Identifier file = Identifier.withDefaultNamespace("worldgen/noise_settings/end.json");
-        Resource vanillaFile =
+    public static void assertShippedEndSettingsFollowVanilla(final GameTestHelper helper) {
+        final MinecraftServer server = helper.getLevel().getServer();
+        final ServerLevel end = server.getLevel(Level.END);
+        final RegistryOps<JsonElement> ops =
+                RegistryOps.create(JsonOps.INSTANCE, end.registryAccess());
+        final Identifier file = Identifier.withDefaultNamespace("worldgen/noise_settings/end.json");
+        final Resource vanillaFile =
                 server.getResourceManager().getResourceStack(file).stream()
                         .filter(
                                 resource ->
@@ -149,7 +150,7 @@ public final class FloodedEndGenerationAssertions {
                         .findFirst()
                         .orElseThrow(
                                 () -> new AssertionError("the vanilla data pack carries " + file));
-        NoiseGeneratorSettings vanilla;
+        final NoiseGeneratorSettings vanilla;
         try (Reader reader = vanillaFile.openAsReader()) {
             vanilla =
                     NoiseGeneratorSettings.DIRECT_CODEC
@@ -161,16 +162,16 @@ public final class FloodedEndGenerationAssertions {
         } catch (IOException error) {
             throw new AssertionError("could not read vanilla's End settings", error);
         }
-        JsonObject expected = encode(ops, vanilla);
-        JsonObject actual =
+        final JsonObject expected = encode(ops, vanilla);
+        final JsonObject actual =
                 encode(
                         ops,
                         ((NoiseBasedChunkGenerator) end.getChunkSource().getGenerator())
                                 .generatorSettings()
                                 .value());
-        Set<String> fields = new TreeSet<>(expected.keySet());
+        final Set<String> fields = new TreeSet<>(expected.keySet());
         fields.addAll(actual.keySet());
-        List<String> changed = new ArrayList<>();
+        final List<String> changed = new ArrayList<>();
         for (String field : fields) {
             if (!Objects.equals(expected.get(field), actual.get(field))) {
                 changed.add(field);
@@ -183,7 +184,7 @@ public final class FloodedEndGenerationAssertions {
         helper.succeed();
     }
 
-    private static EndCityAtSea endCity(RegistryAccess access) {
+    private static EndCityAtSea endCity(final RegistryAccess access) {
         return (EndCityAtSea)
                 access.lookupOrThrow(Registries.STRUCTURE)
                         .getOrThrow(
@@ -193,7 +194,7 @@ public final class FloodedEndGenerationAssertions {
                         .value();
     }
 
-    private static EndCityStructure vanillaCity(EndCityAtSea city) {
+    private static EndCityStructure vanillaCity(final EndCityAtSea city) {
         return new EndCityStructure(
                 new Structure.StructureSettings(
                         city.biomes(),
@@ -203,12 +204,12 @@ public final class FloodedEndGenerationAssertions {
     }
 
     private static Structure.GenerationContext context(
-            RegistryAccess access,
-            ChunkGenerator generator,
-            RandomState randomState,
-            StructureTemplateManager templates,
-            LevelHeightAccessor heightAccessor,
-            ChunkPos chunk) {
+            final RegistryAccess access,
+            final ChunkGenerator generator,
+            final RandomState randomState,
+            final StructureTemplateManager templates,
+            final LevelHeightAccessor heightAccessor,
+            final ChunkPos chunk) {
         return new Structure.GenerationContext(
                 access,
                 generator,
@@ -222,12 +223,12 @@ public final class FloodedEndGenerationAssertions {
                 biome -> true);
     }
 
-    private static List<String> boxes(List<StructurePiece> pieces) {
+    private static List<String> boxes(final List<StructurePiece> pieces) {
         return pieces.stream().map(piece -> piece.getBoundingBox().toString()).toList();
     }
 
     private static JsonObject encode(
-            RegistryOps<JsonElement> ops, NoiseGeneratorSettings settings) {
+            final RegistryOps<JsonElement> ops, final NoiseGeneratorSettings settings) {
         return NoiseGeneratorSettings.DIRECT_CODEC
                 .encodeStart(ops, settings)
                 .getOrThrow(error -> new AssertionError("encode noise settings: " + error))

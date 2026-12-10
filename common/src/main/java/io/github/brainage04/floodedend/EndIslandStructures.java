@@ -30,17 +30,17 @@ public final class EndIslandStructures {
 
     /** The boxes an island must keep out of, and the chunks it must not write into at all. */
     public record KeepOut(List<BoundingBox> boxes, List<ChunkPos> beyondTheScan) {
-        public boolean blocks(BlockPos pos) {
-            for (BoundingBox box : boxes) {
+        public boolean blocks(final BlockPos pos) {
+            for (BoundingBox box : this.boxes) {
                 if (box.isInside(pos)) {
                     return true;
                 }
             }
 
-            if (!beyondTheScan.isEmpty()) {
-                int chunkX = SectionPos.blockToSectionCoord(pos.getX());
-                int chunkZ = SectionPos.blockToSectionCoord(pos.getZ());
-                for (ChunkPos chunk : beyondTheScan) {
+            if (!this.beyondTheScan.isEmpty()) {
+                final int chunkX = SectionPos.blockToSectionCoord(pos.getX());
+                final int chunkZ = SectionPos.blockToSectionCoord(pos.getZ());
+                for (ChunkPos chunk : this.beyondTheScan) {
                     if (chunk.x() == chunkX && chunk.z() == chunkZ) {
                         return true;
                     }
@@ -62,11 +62,11 @@ public final class EndIslandStructures {
     // can serve (WorldGenRegion.java:162-165); getChunk throws a ReportedException for the others.
     // deprecated-api: no replacement tells a generation region's served chunks from the rest.
     @SuppressWarnings("deprecation")
-    public static KeepOut keepOut(LevelReader level, BlockPos origin) {
-        int chunkX = SectionPos.blockToSectionCoord(origin.getX());
-        int chunkZ = SectionPos.blockToSectionCoord(origin.getZ());
-        int distance = ChunkStatus.MAX_STRUCTURE_DISTANCE;
-        List<BoundingBox> boxes = new ArrayList<>();
+    public static KeepOut keepOut(final LevelReader level, final BlockPos origin) {
+        final int chunkX = SectionPos.blockToSectionCoord(origin.getX());
+        final int chunkZ = SectionPos.blockToSectionCoord(origin.getZ());
+        final int distance = ChunkStatus.MAX_STRUCTURE_DISTANCE;
+        final List<BoundingBox> boxes = new ArrayList<>();
         for (int dx = -distance; dx <= distance; dx++) {
             for (int dz = -distance; dz <= distance; dz++) {
                 // A datapack that offsets the island into a neighbouring chunk moves the scan past
@@ -78,7 +78,7 @@ public final class EndIslandStructures {
                     continue;
                 }
 
-                ChunkAccess chunk =
+                final ChunkAccess chunk =
                         level.getChunk(
                                 chunkX + dx, chunkZ + dz, ChunkStatus.STRUCTURE_STARTS, false);
                 if (chunk == null) {
@@ -111,12 +111,13 @@ public final class EndIslandStructures {
      * that has not computed its references yet holds no structure at all, so it keeps the plain box
      * check.
      */
-    private static List<ChunkPos> beyondTheScan(LevelReader level, int chunkX, int chunkZ) {
-        int distance = ChunkStatus.MAX_STRUCTURE_DISTANCE;
-        List<ChunkPos> beyondTheScan = new ArrayList<>();
+    private static List<ChunkPos> beyondTheScan(
+            final LevelReader level, final int chunkX, final int chunkZ) {
+        final int distance = ChunkStatus.MAX_STRUCTURE_DISTANCE;
+        final List<ChunkPos> beyondTheScan = new ArrayList<>();
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
-                ChunkAccess chunk =
+                final ChunkAccess chunk =
                         level.getChunk(
                                 chunkX + dx, chunkZ + dz, ChunkStatus.STRUCTURE_STARTS, false);
                 if (chunk == null
@@ -135,7 +136,7 @@ public final class EndIslandStructures {
     }
 
     private static boolean referencesAStartBeyond(
-            ChunkAccess chunk, int chunkX, int chunkZ, int distance) {
+            final ChunkAccess chunk, final int chunkX, final int chunkZ, final int distance) {
         for (LongSet starts : chunk.getAllReferences().values()) {
             for (long start : starts) {
                 if (Math.abs(ChunkPos.getX(start) - chunkX) > distance

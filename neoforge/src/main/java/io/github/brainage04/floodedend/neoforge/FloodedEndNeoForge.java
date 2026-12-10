@@ -19,13 +19,13 @@ public final class FloodedEndNeoForge {
     private static final DeferredHolder<StructureType<?>, StructureType<EndCityAtSea>> END_CITY =
             STRUCTURE_TYPES.register(EndCityAtSea.NAME, () -> EndCityAtSea.TYPE);
 
-    public FloodedEndNeoForge(IEventBus modBus) {
+    public FloodedEndNeoForge(final IEventBus modBus) {
         FloodedEnd.initialize();
         STRUCTURE_TYPES.register(modBus);
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
     }
 
-    private void onRegisterCommands(RegisterCommandsEvent event) {
+    private void onRegisterCommands(final RegisterCommandsEvent event) {
         FloodedEndCommand.register(event.getDispatcher());
     }
 }

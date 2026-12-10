@@ -15,6 +15,8 @@ import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 public final class EndShipMooring {
+    private static final int LAST_BLOCK_IN_CHUNK = 15;
+
     private static final Identifier SHIP_TEMPLATE =
             Identifier.withDefaultNamespace("end_city/ship");
     public static final int SHIP_DRAFT = 3;
@@ -30,22 +32,25 @@ public final class EndShipMooring {
 
     private EndShipMooring() {}
 
-    public static int keelY(int waterSurfaceY) {
+    public static int keelY(final int waterSurfaceY) {
         return waterSurfaceY - SHIP_DRAFT;
     }
 
     public static void moor(
-            Structure.GenerationContext context, List<StructurePiece> pieces, EndOcean ocean) {
-        StructureTemplate ship = context.structureTemplateManager().getOrCreate(SHIP_TEMPLATE);
-        int keelY = keelY(ocean.waterSurfaceY());
+            final Structure.GenerationContext context,
+            final List<StructurePiece> pieces,
+            final EndOcean ocean) {
+        final StructureTemplate ship =
+                context.structureTemplateManager().getOrCreate(SHIP_TEMPLATE);
+        final int keelY = keelY(ocean.waterSurfaceY());
         for (StructurePiece piece : pieces) {
             if (!(piece instanceof TemplateStructurePiece template)
                     || template.template() != ship) {
                 continue;
             }
 
-            BlockPos current = template.templatePosition();
-            Optional<BlockPos> mooring = findMooring(context, piece, keelY);
+            final BlockPos current = template.templatePosition();
+            final Optional<BlockPos> mooring = findMooring(context, piece, keelY);
             if (mooring.isEmpty()) {
                 FloodedEnd.LOGGER.warn(
                         "FloodedEnd: no water deep enough for the End ship at {}, {} within {} blocks; it stays at "
@@ -58,7 +63,7 @@ public final class EndShipMooring {
                 continue;
             }
 
-            BlockPos target = mooring.get();
+            final BlockPos target = mooring.get();
             piece.move(
                     target.getX() - current.getX(),
                     target.getY() - current.getY(),
@@ -72,21 +77,21 @@ public final class EndShipMooring {
      * would be placed only as far as the radius reaches and would stand in the world half built. A
      * hull above the build height would be cut off the same way.
      */
-    private static BoundingBox placeableArea(Structure.GenerationContext context) {
-        ChunkPos chunk = context.chunkPos();
-        int x = chunk.getMinBlockX();
-        int z = chunk.getMinBlockZ();
-        int distance = ChunkStatus.MAX_STRUCTURE_DISTANCE * 16;
+    private static BoundingBox placeableArea(final Structure.GenerationContext context) {
+        final ChunkPos chunk = context.chunkPos();
+        final int x = chunk.getMinBlockX();
+        final int z = chunk.getMinBlockZ();
+        final int distance = ChunkStatus.MAX_STRUCTURE_DISTANCE * 16;
         return new BoundingBox(
                 x - distance,
                 context.heightAccessor().getMinY(),
                 z - distance,
-                x + 15 + distance,
+                x + LAST_BLOCK_IN_CHUNK + distance,
                 context.heightAccessor().getMaxY(),
-                z + 15 + distance);
+                z + LAST_BLOCK_IN_CHUNK + distance);
     }
 
-    private static boolean inside(BoundingBox area, BoundingBox box) {
+    private static boolean inside(final BoundingBox area, final BoundingBox box) {
         return box.minX() >= area.minX()
                 && box.maxX() <= area.maxX()
                 && box.minY() >= area.minY()
@@ -96,11 +101,11 @@ public final class EndShipMooring {
     }
 
     private static Optional<BlockPos> findMooring(
-            Structure.GenerationContext context, StructurePiece ship, int keelY) {
-        BlockPos origin = ((TemplateStructurePiece) ship).templatePosition();
-        BoundingBox hull = ship.getBoundingBox();
-        BoundingBox area = placeableArea(context);
-        Long2IntOpenHashMap seabed = new Long2IntOpenHashMap();
+            final Structure.GenerationContext context, final StructurePiece ship, final int keelY) {
+        final BlockPos origin = ((TemplateStructurePiece) ship).templatePosition();
+        final BoundingBox hull = ship.getBoundingBox();
+        final BoundingBox area = placeableArea(context);
+        final Long2IntOpenHashMap seabed = new Long2IntOpenHashMap();
         seabed.defaultReturnValue(Integer.MIN_VALUE);
         for (int reach = 0; reach <= MOORING_REACH; reach += MOORING_STEP) {
             for (int dz = -reach; dz <= reach; dz += MOORING_STEP) {
@@ -109,7 +114,7 @@ public final class EndShipMooring {
                         continue;
                     }
 
-                    BoundingBox moved = hull.moved(dx, keelY - origin.getY(), dz);
+                    final BoundingBox moved = hull.moved(dx, keelY - origin.getY(), dz);
                     if (inside(area, moved) && floats(context, seabed, moved, keelY)) {
                         return Optional.of(origin.offset(dx, keelY - origin.getY(), dz));
                     }
@@ -121,10 +126,10 @@ public final class EndShipMooring {
     }
 
     private static boolean floats(
-            Structure.GenerationContext context,
-            Long2IntOpenHashMap seabed,
-            BoundingBox hull,
-            int keelY) {
+            final Structure.GenerationContext context,
+            final Long2IntOpenHashMap seabed,
+            final BoundingBox hull,
+            final int keelY) {
         for (int x = hull.minX(); x <= hull.maxX(); x++) {
             for (int z = hull.minZ(); z <= hull.maxZ(); z++) {
                 if (seabed(context, seabed, x, z) > keelY - MOORING_CLEARANCE) {
@@ -137,8 +142,11 @@ public final class EndShipMooring {
     }
 
     private static int seabed(
-            Structure.GenerationContext context, Long2IntOpenHashMap seabed, int x, int z) {
-        long key = BlockPos.asLong(x, 0, z);
+            final Structure.GenerationContext context,
+            final Long2IntOpenHashMap seabed,
+            final int x,
+            final int z) {
+        final long key = BlockPos.asLong(x, 0, z);
         int height = seabed.get(key);
         if (height == Integer.MIN_VALUE) {
             height =

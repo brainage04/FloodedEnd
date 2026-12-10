@@ -28,32 +28,38 @@ public final class EndCityAtSea extends Structure {
      */
     private static final int MINIMUM_GROUND_Y = 60;
 
-    public EndCityAtSea(StructureSettings settings) {
+    private static final int CHUNK_PLACEMENT_OFFSET = 7;
+    private static final int PLACEMENT_BOX_REACH = 5;
+
+    public EndCityAtSea(final StructureSettings settings) {
         super(settings);
     }
 
     @Override
-    protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
+    protected Optional<GenerationStub> findGenerationPoint(final GenerationContext context) {
         // Vanilla 26.3's cheap biome check, before any heightmap is sampled.
         if (!context.couldValidBiomeExistInTerrainColumn(
-                context.chunkPos().getBlockX(7), context.chunkPos().getBlockZ(7))) {
+                context.chunkPos().getBlockX(CHUNK_PLACEMENT_OFFSET),
+                context.chunkPos().getBlockZ(CHUNK_PLACEMENT_OFFSET))) {
             return Optional.empty();
         }
 
-        EndOcean ocean = EndOcean.of(context.chunkGenerator());
-        Rotation rotation = Rotation.getRandom(context.random());
-        int groundY = lowestGroundY(context, rotation, ocean);
+        final EndOcean ocean = EndOcean.of(context.chunkGenerator());
+        final Rotation rotation = Rotation.getRandom(context.random());
+        final int groundY = lowestGroundY(context, rotation, ocean);
         if (groundY < MINIMUM_GROUND_Y) {
             return Optional.empty();
         }
 
-        BlockPos origin =
+        final BlockPos origin =
                 new BlockPos(
-                        context.chunkPos().getBlockX(7), groundY, context.chunkPos().getBlockZ(7));
+                        context.chunkPos().getBlockX(CHUNK_PLACEMENT_OFFSET),
+                        groundY,
+                        context.chunkPos().getBlockZ(CHUNK_PLACEMENT_OFFSET));
         return Optional.of(
                 new GenerationStub(
                         origin,
-                        builder -> generatePieces(builder, origin, rotation, context, ocean)));
+                        builder -> this.generatePieces(builder, origin, rotation, context, ocean)));
     }
 
     /**
@@ -62,22 +68,23 @@ public final class EndCityAtSea extends Structure {
      * difference is which heightmap is asked: the ocean floor once the End is flooded, the world
      * surface (vanilla's choice) when it is dry.
      */
-    private static int lowestGroundY(GenerationContext context, Rotation rotation, EndOcean ocean) {
-        int dx = 5;
-        int dz = 5;
+    private static int lowestGroundY(
+            final GenerationContext context, final Rotation rotation, final EndOcean ocean) {
+        int dx = PLACEMENT_BOX_REACH;
+        int dz = PLACEMENT_BOX_REACH;
         if (rotation == Rotation.CLOCKWISE_90) {
-            dx = -5;
+            dx = -PLACEMENT_BOX_REACH;
         } else if (rotation == Rotation.CLOCKWISE_180) {
-            dx = -5;
-            dz = -5;
+            dx = -PLACEMENT_BOX_REACH;
+            dz = -PLACEMENT_BOX_REACH;
         } else if (rotation == Rotation.COUNTERCLOCKWISE_90) {
-            dz = -5;
+            dz = -PLACEMENT_BOX_REACH;
         }
 
-        Heightmap.Types heightmap =
+        final Heightmap.Types heightmap =
                 ocean.flooded() ? Heightmap.Types.OCEAN_FLOOR_WG : Heightmap.Types.WORLD_SURFACE_WG;
-        int x = context.chunkPos().getBlockX(7);
-        int z = context.chunkPos().getBlockZ(7);
+        final int x = context.chunkPos().getBlockX(CHUNK_PLACEMENT_OFFSET);
+        final int z = context.chunkPos().getBlockZ(CHUNK_PLACEMENT_OFFSET);
         return Math.min(
                 Math.min(height(context, heightmap, x, z), height(context, heightmap, x, z + dz)),
                 Math.min(
@@ -85,19 +92,23 @@ public final class EndCityAtSea extends Structure {
                         height(context, heightmap, x + dx, z + dz)));
     }
 
-    private static int height(GenerationContext context, Heightmap.Types heightmap, int x, int z) {
+    private static int height(
+            final GenerationContext context,
+            final Heightmap.Types heightmap,
+            final int x,
+            final int z) {
         return context.chunkGenerator()
                 .getFirstOccupiedHeight(
                         x, z, heightmap, context.heightAccessor(), context.randomState());
     }
 
     private void generatePieces(
-            StructurePiecesBuilder builder,
-            BlockPos origin,
-            Rotation rotation,
-            GenerationContext context,
-            EndOcean ocean) {
-        List<StructurePiece> pieces = Lists.newArrayList();
+            final StructurePiecesBuilder builder,
+            final BlockPos origin,
+            final Rotation rotation,
+            final GenerationContext context,
+            final EndOcean ocean) {
+        final List<StructurePiece> pieces = Lists.newArrayList();
         EndCityPieces.startHouseTower(
                 context.structureTemplateManager(), origin, rotation, pieces, context.random());
         if (ocean.flooded()) {

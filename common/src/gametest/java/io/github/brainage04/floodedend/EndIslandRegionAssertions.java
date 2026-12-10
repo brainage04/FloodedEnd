@@ -26,14 +26,14 @@ public final class EndIslandRegionAssertions {
      * that offsets it into the neighbouring chunk moves the structure scan past the chunks the
      * generation region serves, and the region throws for those instead of returning null.
      */
-    public static void offsetIslandSkipsChunksTheRegionCannotServe(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        Holder<Biome> biome =
+    public static void offsetIslandSkipsChunksTheRegionCannotServe(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final Holder<Biome> biome =
                 level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.THE_END);
-        ChunkPos center = new ChunkPos(0, 0);
-        ChunkAccess centerChunk = new EmptyLevelChunk(level, center, biome);
-        ChunkStep step = ChunkPyramid.GENERATION_PYRAMID.getStepTo(ChunkStatus.FEATURES);
-        StaticCache2D<GenerationChunkHolder> cache =
+        final ChunkPos center = new ChunkPos(0, 0);
+        final ChunkAccess centerChunk = new EmptyLevelChunk(level, center, biome);
+        final ChunkStep step = ChunkPyramid.GENERATION_PYRAMID.getStepTo(ChunkStatus.FEATURES);
+        final StaticCache2D<GenerationChunkHolder> cache =
                 StaticCache2D.create(
                         center.x(),
                         center.z(),
@@ -42,11 +42,11 @@ public final class EndIslandRegionAssertions {
                                 new FixtureHolder(
                                         new ChunkPos(x, z),
                                         new EmptyLevelChunk(level, new ChunkPos(x, z), biome)));
-        WorldGenRegion region = new WorldGenRegion(level, cache, step, centerChunk);
+        final WorldGenRegion region = new WorldGenRegion(level, cache, step, centerChunk);
 
         // The origin of an island placed one chunk east of the decorated one.
-        BlockPos origin = new BlockPos(center.getMinBlockX() + 24, level.getMinY() + 64, 8);
-        EndIslandStructures.KeepOut keepOut;
+        final BlockPos origin = new BlockPos(center.getMinBlockX() + 24, level.getMinY() + 64, 8);
+        final EndIslandStructures.KeepOut keepOut;
         try {
             keepOut = EndIslandStructures.keepOut(region, origin);
         } catch (RuntimeException | Error failure) {
@@ -68,18 +68,18 @@ public final class EndIslandRegionAssertions {
     private static final class FixtureHolder extends GenerationChunkHolder {
         private final ChunkAccess chunk;
 
-        private FixtureHolder(ChunkPos pos, ChunkAccess chunk) {
+        private FixtureHolder(final ChunkPos pos, final ChunkAccess chunk) {
             super(pos);
             this.chunk = chunk;
         }
 
         @Override
-        public ChunkAccess getChunkIfPresentUnchecked(ChunkStatus status) {
-            return chunk;
+        public ChunkAccess getChunkIfPresentUnchecked(final ChunkStatus status) {
+            return this.chunk;
         }
 
         @Override
-        protected void addSaveDependency(CompletableFuture<?> sync) {
+        protected void addSaveDependency(final CompletableFuture<?> sync) {
             // The fixture is never generated or saved.
         }
 

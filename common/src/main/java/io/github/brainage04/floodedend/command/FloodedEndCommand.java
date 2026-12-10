@@ -9,6 +9,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.brainage04.floodedend.EndOcean;
 import io.github.brainage04.floodedend.EndOceanPreset;
 import java.io.IOException;
+import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.DimensionArgument;
@@ -17,7 +18,6 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
-import org.jspecify.annotations.Nullable;
 
 public final class FloodedEndCommand {
     public static final String COMMAND_NAME = "floodedend";
@@ -25,7 +25,7 @@ public final class FloodedEndCommand {
 
     private FloodedEndCommand() {}
 
-    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+    public static void register(final CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal(COMMAND_NAME)
                         .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
@@ -39,7 +39,9 @@ public final class FloodedEndCommand {
                 .executes(context -> status(context, end(context)))
                 .then(
                         Commands.argument(DIMENSION, DimensionArgument.dimension())
-                                .executes(context -> status(context, dimension(context))));
+                                .executes(
+                                        context ->
+                                                status(context, Optional.of(dimension(context)))));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> presetCommand() {
@@ -71,7 +73,7 @@ public final class FloodedEndCommand {
                         context ->
                                 probe(
                                         context,
-                                        context.getSource().getLevel(),
+                                        Optional.of(context.getSource().getLevel()),
                                         BlockPos.containing(context.getSource().getPosition())))
                 .then(
                         Commands.argument("x", IntegerArgumentType.integer())
@@ -92,39 +94,41 @@ public final class FloodedEndCommand {
                                                                         context ->
                                                                                 probe(
                                                                                         context,
-                                                                                        dimension(
-                                                                                                context),
+                                                                                        Optional.of(
+                                                                                                dimension(
+                                                                                                        context)),
                                                                                         coordinates(
                                                                                                 context))))));
     }
 
-    private static @Nullable ServerLevel end(CommandContext<CommandSourceStack> context) {
-        return context.getSource().getServer().getLevel(Level.END);
+    private static Optional<ServerLevel> end(final CommandContext<CommandSourceStack> context) {
+        return Optional.ofNullable(context.getSource().getServer().getLevel(Level.END));
     }
 
-    private static ServerLevel dimension(CommandContext<CommandSourceStack> context)
+    private static ServerLevel dimension(final CommandContext<CommandSourceStack> context)
             throws CommandSyntaxException {
         return DimensionArgument.getDimension(context, DIMENSION);
     }
 
-    private static BlockPos coordinates(CommandContext<CommandSourceStack> context) {
+    private static BlockPos coordinates(final CommandContext<CommandSourceStack> context) {
         return new BlockPos(
                 IntegerArgumentType.getInteger(context, "x"),
                 0,
                 IntegerArgumentType.getInteger(context, "z"));
     }
 
-    private static String name(ServerLevel level) {
+    private static String name(final ServerLevel level) {
         return level.dimension().identifier().toString();
     }
 
     private static int status(
-            CommandContext<CommandSourceStack> context, @Nullable ServerLevel level) {
-        CommandSourceStack source = context.getSource();
-        if (level == null) {
+            final CommandContext<CommandSourceStack> context, final Optional<ServerLevel> loaded) {
+        final CommandSourceStack source = context.getSource();
+        if (loaded.isEmpty()) {
             source.sendFailure(Component.literal("The End is not loaded."));
             return 0;
         }
+        final ServerLevel level = loaded.get();
 
         if (!EndOcean.generatesFromEndSettings(level.getChunkSource().getGenerator())) {
             source.sendFailure(
@@ -135,7 +139,7 @@ public final class FloodedEndCommand {
             return 0;
         }
 
-        EndOcean ocean = EndOcean.of(level);
+        final EndOcean ocean = EndOcean.of(level);
         source.sendSuccess(
                 () -> Component.literal("FloodedEnd: " + name(level) + ": " + ocean.describe()),
                 false);
@@ -151,9 +155,9 @@ public final class FloodedEndCommand {
         return 1;
     }
 
-    private static int listPresets(CommandContext<CommandSourceStack> context) {
-        CommandSourceStack source = context.getSource();
-        ServerLevel end = end(context);
+    private static int listPresets(final CommandContext<CommandSourceStack> context) {
+        final CommandSourceStack source = context.getSource();
+        final Optional<ServerLevel> end = end(context);
         for (EndOceanPreset preset : EndOceanPreset.PRESETS) {
             source.sendSuccess(
                     () ->
@@ -167,7 +171,7 @@ public final class FloodedEndCommand {
                     false);
         }
 
-        String state;
+        final String state;
         if (!EndOceanPreset.installed(source.getServer())) {
             state = "not installed";
         } else if (EndOceanPreset.disabled(source.getServer())) {
@@ -180,16 +184,20 @@ public final class FloodedEndCommand {
                         Component.literal(
                                 "FloodedEnd: this world's preset data pack is "
                                         + state
-                                        + (end == null
-                                                ? ""
-                                                : " (" + EndOcean.of(end).describe() + ")")
+                                        + end.map(
+                                                        level ->
+                                                                " ("
+                                                                        + EndOcean.of(level)
+                                                                                .describe()
+                                                                        + ")")
+                                                .orElse("")
                                         + ". Presets change world generation, so they apply to chunks generated after the next server start."),
                 false);
         warnIfDisabled(source);
         return EndOceanPreset.PRESETS.size();
     }
 
-    private static void warnIfDisabled(CommandSourceStack source) {
+    private static void warnIfDisabled(final CommandSourceStack source) {
         if (EndOceanPreset.installed(source.getServer())
                 && EndOceanPreset.disabled(source.getServer())) {
             source.sendFailure(
@@ -201,10 +209,10 @@ public final class FloodedEndCommand {
         }
     }
 
-    private static int applyPreset(CommandContext<CommandSourceStack> context) {
-        CommandSourceStack source = context.getSource();
-        String id = StringArgumentType.getString(context, "preset");
-        EndOceanPreset preset = EndOceanPreset.byId(id).orElse(null);
+    private static int applyPreset(final CommandContext<CommandSourceStack> context) {
+        final CommandSourceStack source = context.getSource();
+        final String id = StringArgumentType.getString(context, "preset");
+        final EndOceanPreset preset = EndOceanPreset.byId(id).orElse(null);
         if (preset == null) {
             source.sendFailure(
                     Component.literal(
@@ -246,8 +254,8 @@ public final class FloodedEndCommand {
         return 1;
     }
 
-    private static int clearPreset(CommandContext<CommandSourceStack> context) {
-        CommandSourceStack source = context.getSource();
+    private static int clearPreset(final CommandContext<CommandSourceStack> context) {
+        final CommandSourceStack source = context.getSource();
         try {
             if (!EndOceanPreset.remove(source.getServer())) {
                 source.sendFailure(Component.literal("No FloodedEnd preset is installed."));
@@ -270,17 +278,18 @@ public final class FloodedEndCommand {
     }
 
     private static int probe(
-            CommandContext<CommandSourceStack> context,
-            @Nullable ServerLevel level,
-            BlockPos position) {
-        CommandSourceStack source = context.getSource();
-        if (level == null) {
+            final CommandContext<CommandSourceStack> context,
+            final Optional<ServerLevel> loaded,
+            final BlockPos position) {
+        final CommandSourceStack source = context.getSource();
+        if (loaded.isEmpty()) {
             source.sendFailure(Component.literal("The End is not loaded."));
             return 0;
         }
+        final ServerLevel level = loaded.get();
 
-        int x = position.getX();
-        int z = position.getZ();
+        final int x = position.getX();
+        final int z = position.getZ();
         if (!level.hasChunk(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z))) {
             source.sendFailure(
                     Component.literal(
@@ -288,7 +297,7 @@ public final class FloodedEndCommand {
             return 0;
         }
 
-        EndOcean.Column column = EndOcean.probe(level, x, z);
+        final EndOcean.Column column = EndOcean.probe(level, x, z);
         source.sendSuccess(
                 () -> Component.literal("FloodedEnd: " + name(level) + " " + column.describe()),
                 false);

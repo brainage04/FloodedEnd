@@ -1,13 +1,5 @@
 # Development
 
-FloodedEnd is server-side only. Client GameTests are disabled because the mod has no client entrypoint, renderer or client fixtures. CI builds both loader jars and runs the production server GameTests on Fabric and NeoForge.
+This page covers only what differs from [Building and GameTests](https://github.com/brainage04/MinecraftModConventions/blob/main/docs/GRADLE_RUN_TASKS.md).
 
-## Building
-
-```shell
-./gradlew --no-daemon build
-./gradlew --no-daemon runAllGameTests
-```
-
-Run these through `heavy` in the Minecraft workspace. `runAllGameTests` runs the production server suites for Fabric and NeoForge; the individual tasks are `:fabric:runProductionServerGameTest` and `:neoforge:runProductionServerGameTest`.
-
+FloodedEnd is server-side only. Client GameTests are disabled because the mod has no client entrypoint, renderer or client fixtures. CI builds both loader jars and runs the production server GameTests on Fabric and NeoForge, and `runAllGameTests` runs those suites with the individual tasks `:fabric:runProductionServerGameTest` and `:neoforge:runProductionServerGameTest`.

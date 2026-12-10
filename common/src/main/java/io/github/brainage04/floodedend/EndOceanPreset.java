@@ -53,15 +53,15 @@ public record EndOceanPreset(String id, int seaLevel, String description) {
     private static final String OCEAN_RESOURCE = "/data/minecraft/worldgen/noise_settings/end.json";
     private static final String OCEAN_PATH = "data/minecraft/worldgen/noise_settings/end.json";
 
-    public static Optional<EndOceanPreset> byId(String id) {
+    public static Optional<EndOceanPreset> byId(final String id) {
         return PRESETS.stream().filter(preset -> preset.id().equals(id)).findFirst();
     }
 
-    public static Path directory(MinecraftServer server) {
+    public static Path directory(final MinecraftServer server) {
         return server.getWorldPath(LevelResource.DATAPACK_DIR).resolve(DIRECTORY);
     }
 
-    public static boolean installed(MinecraftServer server) {
+    public static boolean installed(final MinecraftServer server) {
         return Files.isRegularFile(directory(server).resolve(OCEAN_PATH));
     }
 
@@ -70,7 +70,7 @@ public record EndOceanPreset(String id, int seaLevel, String description) {
      * new world data packs automatically unless they are on this list
      * (MinecraftServer.java:1568-1576), so a disabled preset stays off however often it is applied.
      */
-    public static boolean disabled(MinecraftServer server) {
+    public static boolean disabled(final MinecraftServer server) {
         return server.getWorldData()
                 .getDataConfiguration()
                 .dataPacks()
@@ -78,22 +78,22 @@ public record EndOceanPreset(String id, int seaLevel, String description) {
                 .contains(PACK_ID);
     }
 
-    public void install(MinecraftServer server) throws IOException {
-        install(directory(server));
+    public void install(final MinecraftServer server) throws IOException {
+        this.install(directory(server));
     }
 
-    private void install(Path root) throws IOException {
+    private void install(final Path root) throws IOException {
         remove(root);
         Files.createDirectories(root.resolve(OCEAN_PATH).getParent());
-        Files.writeString(root.resolve("pack.mcmeta"), packMeta(), StandardCharsets.UTF_8);
-        Files.writeString(root.resolve(OCEAN_PATH), ocean(), StandardCharsets.UTF_8);
+        Files.writeString(root.resolve("pack.mcmeta"), this.packMeta(), StandardCharsets.UTF_8);
+        Files.writeString(root.resolve(OCEAN_PATH), this.ocean(), StandardCharsets.UTF_8);
     }
 
-    public static boolean remove(MinecraftServer server) throws IOException {
+    public static boolean remove(final MinecraftServer server) throws IOException {
         return remove(directory(server));
     }
 
-    private static boolean remove(Path root) throws IOException {
+    private static boolean remove(final Path root) throws IOException {
         if (!Files.exists(root)) {
             return false;
         }
@@ -118,30 +118,30 @@ public record EndOceanPreset(String id, int seaLevel, String description) {
      * @param datapacks the world's {@code datapacks} directory
      * @return the preset now installed, if the pack was stale and has been rewritten
      */
-    public static Optional<EndOceanPreset> upgradeStale(Path datapacks) throws IOException {
-        Path root = datapacks.resolve(DIRECTORY);
-        Path meta = root.resolve("pack.mcmeta");
-        Path ocean = root.resolve(OCEAN_PATH);
+    public static Optional<EndOceanPreset> upgradeStale(final Path datapacks) throws IOException {
+        final Path root = datapacks.resolve(DIRECTORY);
+        final Path meta = root.resolve("pack.mcmeta");
+        final Path ocean = root.resolve(OCEAN_PATH);
         if (!Files.isRegularFile(meta) || !Files.isRegularFile(ocean)) {
             return Optional.empty();
         }
 
-        JsonObject pack =
+        final JsonObject pack =
                 JsonParser.parseString(Files.readString(meta, StandardCharsets.UTF_8))
                         .getAsJsonObject()
                         .getAsJsonObject("pack");
-        int written =
+        final int written =
                 major(pack.has("max_format") ? pack.get("max_format") : pack.get("pack_format"));
         if (written >= currentPackFormat()) {
             return Optional.empty();
         }
 
-        int seaLevel =
+        final int seaLevel =
                 JsonParser.parseString(Files.readString(ocean, StandardCharsets.UTF_8))
                         .getAsJsonObject()
                         .get("sea_level")
                         .getAsInt();
-        EndOceanPreset preset =
+        final EndOceanPreset preset =
                 PRESETS.stream()
                         .filter(candidate -> candidate.seaLevel() == seaLevel)
                         .findFirst()
@@ -159,7 +159,7 @@ public record EndOceanPreset(String id, int seaLevel, String description) {
      * {@link #upgradeStale} for world loading: reports the result and never stops the world from
      * opening.
      */
-    public static void upgradeStaleOnLoad(Path datapacks) {
+    public static void upgradeStaleOnLoad(final Path datapacks) {
         try {
             upgradeStale(datapacks)
                     .ifPresent(
@@ -179,7 +179,7 @@ public record EndOceanPreset(String id, int seaLevel, String description) {
     }
 
     /** A format is a major number or, in newer packs, a {@code [major, minor]} pair. */
-    private static int major(JsonElement format) {
+    private static int major(final JsonElement format) {
         return format.isJsonArray() ? format.getAsJsonArray().get(0).getAsInt() : format.getAsInt();
     }
 
@@ -198,15 +198,15 @@ public record EndOceanPreset(String id, int seaLevel, String description) {
             }
 
             try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-                JsonObject settings = JsonParser.parseReader(reader).getAsJsonObject();
-                settings.addProperty("sea_level", seaLevel);
+                final JsonObject settings = JsonParser.parseReader(reader).getAsJsonObject();
+                settings.addProperty("sea_level", this.seaLevel);
                 return new GsonBuilder().setPrettyPrinting().create().toJson(settings) + "\n";
             }
         }
     }
 
     private String packMeta() {
-        int packFormat = currentPackFormat();
+        final int packFormat = currentPackFormat();
         return "{\n"
                 + "  \"pack\": {\n"
                 + "    \"pack_format\": "
@@ -219,9 +219,9 @@ public record EndOceanPreset(String id, int seaLevel, String description) {
                 + packFormat
                 + ",\n"
                 + "    \"description\": \"FloodedEnd preset: "
-                + id
+                + this.id
                 + " (End sea level "
-                + seaLevel
+                + this.seaLevel
                 + ")\"\n"
                 + "  }\n"
                 + "}\n";
