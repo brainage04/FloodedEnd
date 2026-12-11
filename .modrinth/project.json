@@ -1,4 +1,5 @@
 {
+  "slug": "flooded-end",
   "client_side": "optional",
   "server_side": "required",
   "categories": [
