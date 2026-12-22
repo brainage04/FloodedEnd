@@ -1,5 +1,6 @@
 package io.github.brainage04.floodedend;
 
+import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -7,7 +8,6 @@ import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -50,8 +50,8 @@ public record EndOceanPreset(String id, int seaLevel, String description) {
      */
     public static final String PACK_ID = "file/" + DIRECTORY;
 
-    private static final String OCEAN_RESOURCE = "/data/minecraft/worldgen/noise_settings/end.json";
     private static final String OCEAN_PATH = "data/minecraft/worldgen/noise_settings/end.json";
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     public static Optional<EndOceanPreset> byId(final String id) {
         return PRESETS.stream().filter(preset -> preset.id().equals(id)).findFirst();
@@ -85,8 +85,8 @@ public record EndOceanPreset(String id, int seaLevel, String description) {
     private void install(final Path root) throws IOException {
         remove(root);
         Files.createDirectories(root.resolve(OCEAN_PATH).getParent());
-        Files.writeString(root.resolve("pack.mcmeta"), this.packMeta(), StandardCharsets.UTF_8);
-        Files.writeString(root.resolve(OCEAN_PATH), this.ocean(), StandardCharsets.UTF_8);
+        Files.writeString(root.resolve("pack.mcmeta"), GSON.toJson(this.packMeta()) + "\n");
+        Files.writeString(root.resolve(OCEAN_PATH), GSON.toJson(this.ocean()) + "\n");
     }
 
     public static boolean remove(final MinecraftServer server) throws IOException {
@@ -127,7 +127,7 @@ public record EndOceanPreset(String id, int seaLevel, String description) {
         }
 
         final JsonObject pack =
-                JsonParser.parseString(Files.readString(meta, StandardCharsets.UTF_8))
+                JsonParser.parseString(Files.readString(meta))
                         .getAsJsonObject()
                         .getAsJsonObject("pack");
         final int written =
@@ -137,7 +137,7 @@ public record EndOceanPreset(String id, int seaLevel, String description) {
         }
 
         final int seaLevel =
-                JsonParser.parseString(Files.readString(ocean, StandardCharsets.UTF_8))
+                JsonParser.parseString(Files.readString(ocean))
                         .getAsJsonObject()
                         .get("sea_level")
                         .getAsInt();
@@ -191,39 +191,31 @@ public record EndOceanPreset(String id, int seaLevel, String description) {
      * The preset's ocean settings: the mod's own {@code minecraft:end} noise settings with this sea
      * level written into it, so the shipped world generation data stays the single source of truth.
      */
-    private String ocean() throws IOException {
-        try (InputStream stream = EndOceanPreset.class.getResourceAsStream(OCEAN_RESOURCE)) {
+    private JsonObject ocean() throws IOException {
+        try (InputStream stream = EndOceanPreset.class.getResourceAsStream("/" + OCEAN_PATH)) {
             if (stream == null) {
-                throw new IOException("FloodedEnd is missing its own " + OCEAN_RESOURCE);
+                throw new IOException("FloodedEnd is missing its own " + OCEAN_PATH);
             }
 
-            try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-                final JsonObject settings = JsonParser.parseReader(reader).getAsJsonObject();
-                settings.addProperty("sea_level", this.seaLevel);
-                return new GsonBuilder().setPrettyPrinting().create().toJson(settings) + "\n";
-            }
+            final JsonObject settings =
+                    JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8))
+                            .getAsJsonObject();
+            settings.addProperty("sea_level", this.seaLevel);
+            return settings;
         }
     }
 
-    private String packMeta() {
+    private JsonObject packMeta() {
         final int packFormat = currentPackFormat();
-        return "{\n"
-                + "  \"pack\": {\n"
-                + "    \"pack_format\": "
-                + packFormat
-                + ",\n"
-                + "    \"min_format\": "
-                + packFormat
-                + ",\n"
-                + "    \"max_format\": "
-                + packFormat
-                + ",\n"
-                + "    \"description\": \"FloodedEnd preset: "
-                + this.id
-                + " (End sea level "
-                + this.seaLevel
-                + ")\"\n"
-                + "  }\n"
-                + "}\n";
+        final JsonObject pack = new JsonObject();
+        pack.addProperty("pack_format", packFormat);
+        pack.addProperty("min_format", packFormat);
+        pack.addProperty("max_format", packFormat);
+        pack.addProperty(
+                "description",
+                "FloodedEnd preset: " + this.id + " (End sea level " + this.seaLevel + ")");
+        final JsonObject meta = new JsonObject();
+        meta.add("pack", pack);
+        return meta;
     }
 }

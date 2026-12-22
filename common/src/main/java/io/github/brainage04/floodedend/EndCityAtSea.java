@@ -1,7 +1,7 @@
 package io.github.brainage04.floodedend;
 
-import com.google.common.collect.Lists;
 import com.mojang.serialization.MapCodec;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -47,25 +47,21 @@ public final class EndCityAtSea extends Structure {
 
     @Override
     protected Optional<GenerationStub> findGenerationPoint(final GenerationContext context) {
+        final int x = context.chunkPos().getBlockX(CHUNK_PLACEMENT_OFFSET);
+        final int z = context.chunkPos().getBlockZ(CHUNK_PLACEMENT_OFFSET);
         // Vanilla 26.3's cheap biome check, before any heightmap is sampled.
-        if (!context.couldValidBiomeExistInTerrainColumn(
-                context.chunkPos().getBlockX(CHUNK_PLACEMENT_OFFSET),
-                context.chunkPos().getBlockZ(CHUNK_PLACEMENT_OFFSET))) {
+        if (!context.couldValidBiomeExistInTerrainColumn(x, z)) {
             return Optional.empty();
         }
 
         final EndOcean ocean = EndOcean.of(context.chunkGenerator());
         final Rotation rotation = Rotation.getRandom(context.random());
-        final int groundY = lowestGroundY(context, rotation, ocean);
+        final int groundY = lowestGroundY(context, x, z, rotation, ocean);
         if (groundY < MINIMUM_GROUND_Y) {
             return Optional.empty();
         }
 
-        final BlockPos origin =
-                new BlockPos(
-                        context.chunkPos().getBlockX(CHUNK_PLACEMENT_OFFSET),
-                        groundY,
-                        context.chunkPos().getBlockZ(CHUNK_PLACEMENT_OFFSET));
+        final BlockPos origin = new BlockPos(x, groundY, z);
         return Optional.of(
                 new GenerationStub(
                         origin,
@@ -79,22 +75,17 @@ public final class EndCityAtSea extends Structure {
      * surface (vanilla's choice) when it is dry.
      */
     private static int lowestGroundY(
-            final GenerationContext context, final Rotation rotation, final EndOcean ocean) {
-        int dx = PLACEMENT_BOX_REACH;
-        int dz = PLACEMENT_BOX_REACH;
-        if (rotation == Rotation.CLOCKWISE_90) {
-            dx = -PLACEMENT_BOX_REACH;
-        } else if (rotation == Rotation.CLOCKWISE_180) {
-            dx = -PLACEMENT_BOX_REACH;
-            dz = -PLACEMENT_BOX_REACH;
-        } else if (rotation == Rotation.COUNTERCLOCKWISE_90) {
-            dz = -PLACEMENT_BOX_REACH;
-        }
-
+            final GenerationContext context,
+            final int x,
+            final int z,
+            final Rotation rotation,
+            final EndOcean ocean) {
+        final BlockPos corner =
+                new BlockPos(PLACEMENT_BOX_REACH, 0, PLACEMENT_BOX_REACH).rotate(rotation);
+        final int dx = corner.getX();
+        final int dz = corner.getZ();
         final Heightmap.Types heightmap =
                 ocean.flooded() ? Heightmap.Types.OCEAN_FLOOR_WG : Heightmap.Types.WORLD_SURFACE_WG;
-        final int x = context.chunkPos().getBlockX(CHUNK_PLACEMENT_OFFSET);
-        final int z = context.chunkPos().getBlockZ(CHUNK_PLACEMENT_OFFSET);
         return Math.min(
                 Math.min(height(context, heightmap, x, z), height(context, heightmap, x, z + dz)),
                 Math.min(
@@ -118,7 +109,7 @@ public final class EndCityAtSea extends Structure {
             final Rotation rotation,
             final GenerationContext context,
             final EndOcean ocean) {
-        final List<StructurePiece> pieces = Lists.newArrayList();
+        final List<StructurePiece> pieces = new ArrayList<>();
         EndCityPieces.startHouseTower(
                 context.structureTemplateManager(), origin, rotation, pieces, context.random());
         if (ocean.flooded()) {

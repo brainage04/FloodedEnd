@@ -16,9 +16,6 @@ import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
  * of silently assumed flooded.
  */
 public record EndOcean(int seaLevel, BlockState fluid, boolean aquifersEnabled) {
-    /** Water fills every y below the sea level, so the topmost water block sits one below it. */
-    public static final int SURFACE_BELOW_SEA_LEVEL = 1;
-
     public static EndOcean of(final ServerLevel level) {
         return of(level.getChunkSource().getGenerator());
     }
@@ -51,19 +48,16 @@ public record EndOcean(int seaLevel, BlockState fluid, boolean aquifersEnabled) 
         return this.seaLevel > 0 && this.fluid.is(Blocks.WATER);
     }
 
+    /** Water fills every y below the sea level, so the topmost water block sits one below it. */
     public int waterSurfaceY() {
-        return this.seaLevel - SURFACE_BELOW_SEA_LEVEL;
-    }
-
-    public String fluidName() {
-        return BuiltInRegistries.BLOCK.getKey(this.fluid.getBlock()).toString();
+        return this.seaLevel - 1;
     }
 
     public String describe() {
         return "End sea level "
                 + this.seaLevel
                 + ", default fluid "
-                + this.fluidName()
+                + name(this.fluid)
                 + ", aquifers "
                 + (this.aquifersEnabled ? "enabled" : "disabled")
                 + ", water surface y="
@@ -72,12 +66,11 @@ public record EndOcean(int seaLevel, BlockState fluid, boolean aquifersEnabled) 
 
     public static Column probe(final ServerLevel level, final int x, final int z) {
         final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(x, 0, z);
-        final int none = level.getMinY() - 1;
-        int surfaceY = none;
-        int waterSurfaceY = none;
-        int deepestWaterY = none;
+        OptionalInt surfaceY = OptionalInt.empty();
+        OptionalInt waterSurfaceY = OptionalInt.empty();
+        OptionalInt deepestWaterY = OptionalInt.empty();
         int waterBlocks = 0;
-        int landY = none;
+        OptionalInt landY = OptionalInt.empty();
         BlockState surface = Blocks.AIR.defaultBlockState();
         BlockState land = Blocks.AIR.defaultBlockState();
 
@@ -87,17 +80,17 @@ public record EndOcean(int seaLevel, BlockState fluid, boolean aquifersEnabled) 
                 continue;
             }
 
-            surfaceY = y;
+            surfaceY = OptionalInt.of(y);
             surface = state;
 
             if (state.is(Blocks.WATER)) {
                 if (waterBlocks == 0) {
-                    deepestWaterY = y;
+                    deepestWaterY = surfaceY;
                 }
                 waterBlocks++;
-                waterSurfaceY = y;
+                waterSurfaceY = surfaceY;
             } else {
-                landY = y;
+                landY = surfaceY;
                 land = state;
             }
         }
@@ -105,17 +98,13 @@ public record EndOcean(int seaLevel, BlockState fluid, boolean aquifersEnabled) 
         return new Column(
                 x,
                 z,
-                found(surfaceY, none),
+                surfaceY,
                 name(surface),
-                found(waterSurfaceY, none),
-                found(deepestWaterY, none),
+                waterSurfaceY,
+                deepestWaterY,
                 waterBlocks,
-                found(landY, none),
+                landY,
                 name(land));
-    }
-
-    private static OptionalInt found(final int y, final int none) {
-        return y == none ? OptionalInt.empty() : OptionalInt.of(y);
     }
 
     private static String name(final BlockState state) {

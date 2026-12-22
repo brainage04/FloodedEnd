@@ -18,7 +18,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 public final class EndShipMooring {
     private static final Identifier SHIP_TEMPLATE =
             Identifier.withDefaultNamespace("end_city/ship");
-    public static final int SHIP_DRAFT = 3;
+    private static final int SHIP_DRAFT = 3;
 
     /**
      * Measured moorings need 1 to 14 blocks; keeping the reach small also keeps a moored ship
@@ -31,17 +31,13 @@ public final class EndShipMooring {
 
     private EndShipMooring() {}
 
-    public static int keelY(final int waterSurfaceY) {
-        return waterSurfaceY - SHIP_DRAFT;
-    }
-
     public static void moor(
             final Structure.GenerationContext context,
             final List<StructurePiece> pieces,
             final EndOcean ocean) {
         final StructureTemplate ship =
                 context.structureTemplateManager().getOrCreate(SHIP_TEMPLATE);
-        final int keelY = keelY(ocean.waterSurfaceY());
+        final int keelY = ocean.waterSurfaceY() - SHIP_DRAFT;
         for (StructurePiece piece : pieces) {
             if (!(piece instanceof TemplateStructurePiece template)
                     || template.template() != ship) {
@@ -49,7 +45,7 @@ public final class EndShipMooring {
             }
 
             final BlockPos current = template.templatePosition();
-            final Optional<BlockPos> mooring = findMooring(context, piece, keelY);
+            final Optional<BlockPos> mooring = findMooring(context, template, keelY);
             if (mooring.isEmpty()) {
                 FloodedEnd.LOGGER.warn(
                         "FloodedEnd: no water deep enough for the End ship at {}, {} within {} blocks; it stays at "
@@ -100,8 +96,10 @@ public final class EndShipMooring {
     }
 
     private static Optional<BlockPos> findMooring(
-            final Structure.GenerationContext context, final StructurePiece ship, final int keelY) {
-        final BlockPos origin = ((TemplateStructurePiece) ship).templatePosition();
+            final Structure.GenerationContext context,
+            final TemplateStructurePiece ship,
+            final int keelY) {
+        final BlockPos origin = ship.templatePosition();
         final BoundingBox hull = ship.getBoundingBox();
         final BoundingBox area = placeableArea(context);
         final Long2IntOpenHashMap seabed = new Long2IntOpenHashMap();

@@ -1,5 +1,9 @@
 package io.github.brainage04.floodedend.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import io.github.brainage04.floodedend.EndIslandStructures;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
@@ -9,10 +13,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.feature.EndIslandFeature;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
@@ -21,31 +23,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(EndIslandFeature.class)
 public class EndIslandFeatureMixin {
-    @Unique
-    private static final ThreadLocal<EndIslandStructures.KeepOut> floodedend$keepOut =
-            new ThreadLocal<>();
-
     @Inject(method = "place", at = @At("HEAD"))
     private void place$readStructures(
             final WorldGenLevel level,
             final ChunkGenerator generator,
             final RandomSource random,
             final BlockPos origin,
-            final CallbackInfoReturnable<Boolean> cir) {
-        floodedend$keepOut.set(EndIslandStructures.keepOut(level, origin));
+            final CallbackInfoReturnable<Boolean> cir,
+            @Share("keepOut") final LocalRef<EndIslandStructures.KeepOut> keepOut) {
+        keepOut.set(EndIslandStructures.keepOut(level, origin));
     }
 
-    @Inject(method = "place", at = @At("RETURN"))
-    private void place$forgetStructures(
-            final WorldGenLevel level,
-            final ChunkGenerator generator,
-            final RandomSource random,
-            final BlockPos origin,
-            final CallbackInfoReturnable<Boolean> cir) {
-        floodedend$keepOut.remove();
-    }
-
-    @Redirect(
+    @WrapOperation(
             method = "place",
             at =
                     @At(
@@ -56,12 +45,11 @@ public class EndIslandFeatureMixin {
             final EndIslandFeature feature,
             final LevelWriter writer,
             final BlockPos pos,
-            final BlockState state) {
-        final EndIslandStructures.KeepOut keepOut = floodedend$keepOut.get();
-        if (keepOut != null && keepOut.blocks(pos)) {
-            return;
+            final BlockState state,
+            final Operation<Void> original,
+            @Share("keepOut") final LocalRef<EndIslandStructures.KeepOut> keepOut) {
+        if (!keepOut.get().blocks(pos)) {
+            original.call(feature, writer, pos, state);
         }
-
-        feature.setBlock(writer, pos, state);
     }
 }
