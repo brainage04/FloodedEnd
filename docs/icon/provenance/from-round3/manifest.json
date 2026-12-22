@@ -4674,23 +4674,6 @@
       "filter": "pixel"
     },
     {
-      "project": "TwitchPlaysMinecraft",
-      "label": "SimpleTwitchChat bubble at its native 16x scale rendered 64x (1024x1024, not shrunk): purple isosceles play triangle at 4x resolution inside on the left, 4x-resolution 384x414 isometric grass block inside on the right at the true isometric attitude (35.264 deg, top face 1:sqrt(3)), top face tinted with the plains grass colour (#91BD59). Both elements are centred on the centre of the SPEECH BUBBLE'S INTERIOR (x 128..895, y 128..605, centre 511.5,366.5) rather than the image centre: triangle 232..423 (y 206..525), block 472..791 (y 194..538, 320x345 keeping the 4x aspect), equal 104 px interior side margins and equal 66/67 px interior top/bottom margins around the block. The block canvas is sized to the cube's full projected height so no corner is clipped.",
-      "path": "pixel2/twitch-plays-minecraft.png",
-      "method": "Pillow deterministic native-pixel composition",
-      "source": "Official Java 1.21.4 client.jar textures; see provenance.json",
-      "notes": "SimpleTwitchChat bubble at its native 16x scale rendered 64x (1024x1024, not shrunk): purple isosceles play triangle at 4x resolution inside on the left, 4x-resolution 384x414 isometric grass block inside on the right at the true isometric attitude (35.264 deg, top face 1:sqrt(3)), top face tinted with the plains grass colour (#91BD59). Both elements are centred on the centre of the SPEECH BUBBLE'S INTERIOR (x 128..895, y 128..605, centre 511.5,366.5) rather than the image centre: triangle 232..423 (y 206..525), block 472..791 (y 194..538, 320x345 keeping the 4x aspect), equal 104 px interior side margins and equal 66/67 px interior top/bottom margins around the block. The block canvas is sized to the cube's full projected height so no corner is clipped.",
-      "kind": "pixel2",
-      "dimensions": [
-        1024,
-        1024
-      ],
-      "pixel": true,
-      "hidden": false,
-      "group": "Native pixel composition (feedback revision)",
-      "filter": "pixel"
-    },
-    {
       "project": "BrainageLib",
       "label": "BrainageLib \u2014 existing NMSR renderer, default settings (previous output)",
       "path": "pixel2/brainage-lib-default.png",
