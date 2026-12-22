@@ -1,0 +1,416 @@
+package io.github.brainage04.floodedend;
+
+import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestPlayerActions;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
+import java.util.Properties;
+import java.util.Set;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The showcase film. {@code floodedend_film:dry_end} is an End with vanilla's own sea settings and
+ * the same seed, so each pair shows one place without and with the mod's ocean.
+ */
+@SuppressWarnings("UnstableApiUsage")
+public final class FloodedEndShowcase {
+    private static final ResourceKey<Level> DRY_END =
+            ResourceKey.create(
+                    Registries.DIMENSION,
+                    Identifier.fromNamespaceAndPath("floodedend_film", "dry_end"));
+    private static final Identifier SHIP = Identifier.withDefaultNamespace("end_city/ship");
+    private static final String SEED = "1234567890";
+    private static final int RENDER_DISTANCE = 16;
+    private static final int LOAD_TIMEOUT_TICKS = 6000;
+    private static final int IDLE_TICKS = 5;
+    private static final int COMMAND_TICKS = 14;
+
+    private static final int CITY_SEARCHES = 16;
+    private static final int CITY_SEARCH_DISTANCE = 2000;
+    private static final int CITY_SEARCH_RADIUS = 60;
+
+    private static final int SHORE_REACH = 200;
+    private static final int SHORE_LINES = 12;
+    private static final int SHORE_LINE_STEP = 12;
+    /** Blocks of solid shore the player walks over before the edge. */
+    private static final int SHORE_LAND = 4;
+
+    private static final int SHORE_SLOPE = 4;
+    private static final int SHORE_OPEN = 24;
+
+    /** From stepping off to deep below the island, still above the height where the void hurts. */
+    private static final int WALK_OFF_TICKS = 60;
+
+    private static final int SWIM_TICKS = 30;
+    private static final double VIEW_DISTANCE = 1.55D;
+    private static final double VIEW_HEIGHT = 0.3D;
+    private static final Vec3 ISLAND_VIEW = new Vec3(95.5D, 105.0D, 95.5D);
+    private static final Vec3 ISLAND_CENTRE = new Vec3(0.5D, 62.0D, 0.5D);
+
+    private static City city;
+    private static Shore shore;
+
+    private FloodedEndShowcase() {}
+
+    /** One End city's extent with its ship in both dimensions. */
+    private record City(BlockPos origin, BoundingBox extent, Vec3 dryShip, Vec3 mooredShip) {
+        double radius() {
+            return Math.max(
+                            Math.max(this.extent.getXSpan(), this.extent.getZSpan()),
+                            this.extent.getYSpan())
+                    / 2.0D;
+        }
+
+        Vec3 centre() {
+            return Vec3.atCenterOf(this.extent.getCenter());
+        }
+    }
+
+    private record Shore(BlockPos stand, Direction outward) {
+        Vec3 feet() {
+            return Vec3.atBottomCenterOf(this.stand);
+        }
+
+        BlockPos sea() {
+            return this.stand.relative(this.outward, SHORE_LAND + SHORE_SLOPE + SHORE_OPEN / 2);
+        }
+    }
+
+    public static Properties serverProperties(final Properties properties) {
+        properties.setProperty("level-seed", SEED);
+        properties.setProperty("generate-structures", "true");
+        properties.setProperty("view-distance", Integer.toString(RENDER_DISTANCE));
+        properties.setProperty("max-tick-time", "-1");
+        return properties;
+    }
+
+    /** Finds the city and the shore the film visits, before the client joins. */
+    public static void findPlaces(final MinecraftServer server) {
+        final ServerLevel wet = server.getLevel(Level.END);
+        final ServerLevel dry = server.getLevel(DRY_END);
+        check(dry != null, "The dry End must exist");
+        for (int search = 0; search < CITY_SEARCHES; search++) {
+            final double angle = 2.0D * Math.PI * search / CITY_SEARCHES;
+            final City found =
+                    findCity(
+                            wet,
+                            dry,
+                            BlockPos.containing(
+                                    Math.cos(angle) * CITY_SEARCH_DISTANCE,
+                                    0.0D,
+                                    Math.sin(angle) * CITY_SEARCH_DISTANCE));
+            if (found != null && (city == null || found.radius() < city.radius())) {
+                city = found;
+            }
+        }
+        check(city != null, "No End city with a moored ship was found");
+        shore = findShore(wet, dry, city.origin());
+        System.out.println("[FE] city=" + city + " shore=" + shore);
+    }
+
+    private static City findCity(
+            final ServerLevel wet, final ServerLevel dry, final BlockPos around) {
+        final Holder<Structure> structure =
+                wet.registryAccess()
+                        .lookupOrThrow(Registries.STRUCTURE)
+                        .getOrThrow(BuiltinStructures.END_CITY);
+        final var found =
+                wet.getChunkSource()
+                        .getGenerator()
+                        .findNearestMapStructure(
+                                wet, HolderSet.direct(structure), around, CITY_SEARCH_RADIUS, false);
+        if (found == null) {
+            return null;
+        }
+        final BlockPos origin = found.getFirst();
+        final StructureStart moored = start(wet, structure.value(), origin);
+        final StructureStart vanilla = start(dry, structure.value(), origin);
+        final BoundingBox mooredShip = ship(wet, moored);
+        final BoundingBox dryShip = ship(dry, vanilla);
+        if (mooredShip == null
+                || dryShip == null
+                || mooredShip.minY() > EndOceanPreset.MOORED.seaLevel()) {
+            return null;
+        }
+        return new City(
+                origin,
+                BoundingBox.encapsulating(moored.getBoundingBox(), vanilla.getBoundingBox()),
+                Vec3.atCenterOf(dryShip.getCenter()),
+                Vec3.atCenterOf(mooredShip.getCenter()));
+    }
+
+    private static StructureStart start(
+            final ServerLevel level, final Structure structure, final BlockPos origin) {
+        return level.getChunk(
+                        origin.getX() >> 4, origin.getZ() >> 4, ChunkStatus.STRUCTURE_STARTS)
+                .getStartForStructure(structure);
+    }
+
+    private static BoundingBox ship(final ServerLevel level, final StructureStart start) {
+        if (start == null) {
+            return null;
+        }
+        final StructureTemplate template = level.getServer().getStructureManager().getOrCreate(SHIP);
+        for (final StructurePiece piece : start.getPieces()) {
+            if (piece instanceof TemplateStructurePiece part && part.template() == template) {
+                return piece.getBoundingBox();
+            }
+        }
+        return null;
+    }
+
+    private static Shore findShore(
+            final ServerLevel wet, final ServerLevel dry, final BlockPos origin) {
+        for (int line = 0; line < SHORE_LINES; line++) {
+            final int offset = (line % 2 == 0 ? 1 : -1) * ((line + 1) / 2) * SHORE_LINE_STEP;
+            for (final Direction outward : Direction.Plane.HORIZONTAL) {
+                final BlockPos from = origin.relative(outward.getClockWise(), offset);
+                for (int distance = 0; distance < SHORE_REACH; distance++) {
+                    final BlockPos edge = from.relative(outward, distance);
+                    if (isEdge(dry, edge, outward, true)
+                            && isEdge(dry, edge, outward, false)
+                            && isEdge(wet, edge, outward, false)) {
+                        return new Shore(
+                                edge.atY(height(dry, edge, false)).immutable(), outward);
+                    }
+                }
+            }
+        }
+        throw new AssertionError("No island edge near " + origin + " drops into open water");
+    }
+
+    /** Level or falling ground for a few blocks, then nothing but the sea or the void. */
+    private static boolean isEdge(
+            final ServerLevel level,
+            final BlockPos from,
+            final Direction outward,
+            final boolean noiseOnly) {
+        int previous = Integer.MAX_VALUE;
+        for (int step = 0; step < SHORE_LAND + SHORE_SLOPE + SHORE_OPEN; step++) {
+            final int height = height(level, from.relative(outward, step), noiseOnly);
+            final boolean land = step < SHORE_LAND;
+            final boolean open = step >= SHORE_LAND + SHORE_SLOPE;
+            if (height > previous
+                    || land && height <= EndOceanPreset.MOORED.seaLevel()
+                    || open && height > level.getMinY()) {
+                return false;
+            }
+            previous = height;
+        }
+        return true;
+    }
+
+    private static int height(
+            final ServerLevel level, final BlockPos column, final boolean noiseOnly) {
+        if (noiseOnly) {
+            return level.getChunkSource()
+                    .getGenerator()
+                    .getFirstFreeHeight(
+                            column.getX(),
+                            column.getZ(),
+                            Heightmap.Types.OCEAN_FLOOR_WG,
+                            level,
+                            level.getChunkSource().randomState());
+        }
+        level.getChunk(column.getX() >> 4, column.getZ() >> 4);
+        return level.getHeight(Heightmap.Types.OCEAN_FLOOR, column.getX(), column.getZ());
+    }
+
+    public static void film(
+            final ClientGameTestContext context, final TestDedicatedServerContext server) {
+        ClientGameTestStages.allowSettingForTake(
+                context, "renderDistance", "an End city and its ship need this distance to fit");
+        context.runOnClient(client -> client.options.renderDistance().set(RENDER_DISTANCE));
+        server.runOnServer(
+                s ->
+                        s.getCommands()
+                                .performPrefixedCommand(
+                                        s.createCommandSourceStack().withSuppressedOutput(),
+                                        "op " + player(s).getScoreboardName()));
+
+        arrive(context, server, DRY_END, shore.feet(), shoreView(), false);
+        String id = "floodedend.shore_dry";
+        startStage(context, id, "The End without FloodedEnd", "Off the island is only the void");
+        walkOff(context, WALK_OFF_TICKS);
+        server.runOnServer(
+                s ->
+                        check(
+                                player(s).getY() < EndOceanPreset.MOORED.seaLevel() - 20,
+                                "The player must fall into the void"));
+        ClientGameTestStages.endStage(context, id, 0);
+
+        arrive(context, server, Level.END, shore.feet(), shoreView(), false);
+        id = "floodedend.shore_flooded";
+        startStage(context, id, "The End with FloodedEnd", "Off the same island is the sea");
+        walkOff(context, WALK_OFF_TICKS);
+        context.getInput().holdKey(options -> options.keyJump);
+        context.waitTicks(SWIM_TICKS);
+        server.runOnServer(s -> check(player(s).isInWater(), "The player must be in the sea"));
+        ClientGameTestStages.endStage(context, id);
+        context.getInput().releaseKey(options -> options.keyJump);
+
+        final Vec3 viewpoint = cityView();
+        arrive(context, server, DRY_END, viewpoint, city.centre(), true);
+        id = "floodedend.ship_dry";
+        startStage(
+                context, id, "An End ship without FloodedEnd", "It hangs in the sky by its city");
+        ClientGameTestPlayerActions.turnTowards(context, city.dryShip(), 20);
+        ClientGameTestStages.endStage(context, id);
+
+        arrive(context, server, Level.END, viewpoint, city.centre(), true);
+        id = "floodedend.ship_moored";
+        startStage(context, id, "The same ship with FloodedEnd", "It floats on the sea");
+        ClientGameTestPlayerActions.turnTowards(context, city.mooredShip(), 20);
+        ClientGameTestStages.endStage(context, id);
+
+        arrive(context, server, Level.END, ISLAND_VIEW, ISLAND_CENTRE, true);
+        id = "floodedend.main_island";
+        startStage(
+                context, id, "The main island", "The ground, pillars and exit portal stay dry");
+        ClientGameTestStages.endStage(context, id);
+
+        arrive(context, server, Level.END, shore.feet(), shoreView(), false);
+        final BlockPos sea = shore.sea();
+        command(
+                context,
+                "floodedend.status",
+                "/floodedend status",
+                "Shows the End's sea level and fluid",
+                "floodedend status",
+                "End sea level 58");
+        command(
+                context,
+                "floodedend.probe",
+                "/floodedend probe",
+                "Measures the water at any column",
+                "floodedend probe " + sea.getX() + " " + sea.getZ(),
+                "blocks from y=");
+        command(
+                context,
+                "floodedend.preset_apply",
+                "/floodedend preset apply drowned",
+                "New chunks get a higher sea after a restart",
+                "floodedend preset apply drowned",
+                "Installed the drowned preset");
+        command(
+                context,
+                "floodedend.preset_clear",
+                "/floodedend preset clear",
+                "Goes back to the normal sea level",
+                "floodedend preset clear",
+                "Cleared the preset");
+    }
+
+    private static void command(
+            final ClientGameTestContext context,
+            final String id,
+            final String title,
+            final String subtitle,
+            final String command,
+            final String answer) {
+        ClientGameTestCommands.clearChat(context);
+        startStage(context, id, title, subtitle);
+        ClientGameTestCommands.typeCommand(context, command, COMMAND_TICKS);
+        ClientGameTestCommands.awaitChat(context, answer);
+        ClientGameTestStages.endStage(context, id);
+    }
+
+    private static void walkOff(final ClientGameTestContext context, final int ticks) {
+        context.getInput().holdKey(options -> options.keyUp);
+        context.waitTicks(ticks);
+        context.getInput().releaseKey(options -> options.keyUp);
+    }
+
+    private static Vec3 shoreView() {
+        return Vec3.atCenterOf(shore.sea()).with(Direction.Axis.Y, shore.stand().getY() - 6.0D);
+    }
+
+    /** Beside the city, far enough away that it and both places of its ship fit in the frame. */
+    private static Vec3 cityView() {
+        final Vec3 across = city.mooredShip().subtract(city.centre()).multiply(1.0D, 0.0D, 1.0D);
+        final Vec3 side = new Vec3(-across.z, 0.0D, across.x).normalize();
+        final double distance = city.radius() * VIEW_DISTANCE;
+        return city.centre().add(side.scale(distance)).add(0.0D, distance * VIEW_HEIGHT, 0.0D);
+    }
+
+    private static void arrive(
+            final ClientGameTestContext context,
+            final TestDedicatedServerContext server,
+            final ResourceKey<Level> dimension,
+            final Vec3 stand,
+            final Vec3 view,
+            final boolean flying) {
+        server.runOnServer(
+                s -> {
+                    final ServerPlayer player = player(s);
+                    final ServerLevel level = s.getLevel(dimension);
+                    player.setGameMode(flying ? GameType.CREATIVE : GameType.SURVIVAL);
+                    player.setHealth(player.getMaxHealth());
+                    player.resetFallDistance();
+                    player.setDeltaMovement(Vec3.ZERO);
+                    player.teleportTo(level, stand.x, stand.y, stand.z, Set.of(), 0.0F, 0.0F, true);
+                    player.getAbilities().flying = flying;
+                    player.onUpdateAbilities();
+                });
+        context.waitFor(
+                client ->
+                        client.level != null
+                                && client.level.dimension() == dimension
+                                && client.gui.screen() == null
+                                && client.player.position().distanceTo(stand) < 0.5D,
+                LOAD_TIMEOUT_TICKS);
+        ClientGameTestPlayerActions.lookAt(context, view);
+        ClientGameTestWaits.waitForWholeView(context, IDLE_TICKS, LOAD_TIMEOUT_TICKS);
+        server.runOnServer(
+                s ->
+                        s.getLevel(dimension).getDragons().stream()
+                                .toList()
+                                .forEach(EnderDragon::discard));
+        ClientGameTestCommands.clearChat(context);
+        context.waitTicks(2);
+    }
+
+    private static void startStage(
+            final ClientGameTestContext context,
+            final String id,
+            final String title,
+            final String subtitle) {
+        ClientGameTestStages.markStage(id);
+        ClientGameTestRecorder.showStep(context, id, title, subtitle);
+    }
+
+    private static ServerPlayer player(final MinecraftServer server) {
+        return server.getPlayerList().getPlayers().getFirst();
+    }
+
+    private static void check(final boolean condition, final String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+}
