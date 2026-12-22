@@ -335,14 +335,14 @@ public final class FloodedEndShowcase {
                 "/floodedend status",
                 "Shows the End's sea level and fluid",
                 "floodedend status",
-                "End sea level 58");
+                "The End: sea level 58");
         command(
                 context,
                 "floodedend.probe",
                 "/floodedend probe",
                 "Measures the water at any column",
                 "floodedend probe " + sea.getX() + " " + sea.getZ(),
-                "blocks from y=");
+                "blocks of Water");
         command(
                 context,
                 "floodedend.preset_apply",
