@@ -1,5 +1,6 @@
 package io.github.brainage04.floodedend;
 
+import io.github.brainage04.floodedend.gametest.ServerGameTest;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -29,6 +30,7 @@ import net.minecraft.world.level.storage.WorldData;
 public final class FloodedEndAssertions {
     private FloodedEndAssertions() {}
 
+    @ServerGameTest
     public static void assertPresetInstallsAnOcean(final GameTestHelper helper) {
         final MinecraftServer server = helper.getLevel().getServer();
         final var feedback = new FloodedEndBehaviorAssertions.Feedback();
@@ -148,6 +150,7 @@ public final class FloodedEndAssertions {
      * level. Both metadata shapes 26.2 builds wrote are covered: {@code pack_format} only (the
      * first 26.2 build) and with {@code min_format}/{@code max_format}.
      */
+    @ServerGameTest
     public static void assertStalePresetIsUpgradedBeforeLoading(final GameTestHelper helper) {
         final RegistryOps<JsonElement> ops =
                 RegistryOps.create(JsonOps.INSTANCE, helper.getLevel().registryAccess());

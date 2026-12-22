@@ -7,7 +7,7 @@
 	"environment": "*",
 	"entrypoints": {
 		"fabric-gametest": [
-			"io.github.brainage04.floodedend.FloodedEndGameTest"
+			"io.github.brainage04.floodedend.gametest.FabricServerGameTests"
 		]
 	}
 }

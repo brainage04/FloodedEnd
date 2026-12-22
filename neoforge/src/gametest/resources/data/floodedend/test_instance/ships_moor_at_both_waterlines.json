@@ -1,7 +1,0 @@
-{
-  "environment": "minecraft:default",
-  "structure": "minecraftmodconventions:empty",
-  "max_ticks": 100,
-  "type": "minecraft:function",
-  "function": "floodedend:ships_moor_at_both_waterlines"
-}
