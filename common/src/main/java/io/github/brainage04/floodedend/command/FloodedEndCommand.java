@@ -6,7 +6,6 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import io.github.brainage04.floodedend.EndOcean;
 import io.github.brainage04.floodedend.EndOceanPreset;
 import java.io.IOException;
@@ -20,12 +19,11 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 
 public final class FloodedEndCommand {
     public static final String COMMAND_NAME = "floodedend";
     private static final String DIMENSION = "dimension";
-    private static final SimpleCommandExceptionType END_NOT_LOADED =
-            new SimpleCommandExceptionType(Component.literal("The End is not loaded."));
 
     private FloodedEndCommand() {}
 
@@ -98,13 +96,8 @@ public final class FloodedEndCommand {
                                                                                                 context))))));
     }
 
-    private static ServerLevel end(final CommandContext<CommandSourceStack> context)
-            throws CommandSyntaxException {
-        final ServerLevel end = context.getSource().getServer().getLevel(Level.END);
-        if (end == null) {
-            throw END_NOT_LOADED.create();
-        }
-        return end;
+    private static @Nullable ServerLevel end(final CommandContext<CommandSourceStack> context) {
+        return context.getSource().getServer().getLevel(Level.END);
     }
 
     private static ServerLevel dimension(final CommandContext<CommandSourceStack> context)
@@ -133,8 +126,11 @@ public final class FloodedEndCommand {
     }
 
     private static int status(
-            final CommandContext<CommandSourceStack> context, final ServerLevel level) {
+            final CommandContext<CommandSourceStack> context, @Nullable final ServerLevel level) {
         final CommandSourceStack source = context.getSource();
+        if (level == null) {
+            return fail(source, "The End is not loaded.");
+        }
         if (!EndOcean.generatesFromEndSettings(level.getChunkSource().getGenerator())) {
             return fail(
                     source,
@@ -158,7 +154,7 @@ public final class FloodedEndCommand {
 
     private static int listPresets(final CommandContext<CommandSourceStack> context) {
         final CommandSourceStack source = context.getSource();
-        final ServerLevel end = source.getServer().getLevel(Level.END);
+        final ServerLevel end = end(context);
         for (EndOceanPreset preset : EndOceanPreset.PRESETS) {
             source.sendSuccess(
                     () ->
@@ -263,9 +259,12 @@ public final class FloodedEndCommand {
 
     private static int probe(
             final CommandContext<CommandSourceStack> context,
-            final ServerLevel level,
+            @Nullable final ServerLevel level,
             final BlockPos position) {
         final CommandSourceStack source = context.getSource();
+        if (level == null) {
+            return fail(source, "The End is not loaded.");
+        }
         final int x = position.getX();
         final int z = position.getZ();
         if (!level.hasChunk(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z))) {
