@@ -22,7 +22,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -72,6 +71,9 @@ public final class FloodedEndShowcase {
     private static final double FALLEN_Y = 5.0D;
 
     private static final int SWIM_TICKS = 30;
+    private static final int LOOK_TICKS = 30;
+    private static final int ISLAND_TICKS = 60;
+    private static final long SETTLED_TICK_NANOS = 10_000_000L;
     private static final double VIEW_DISTANCE = 1.55D;
     private static final double VIEW_HEIGHT = 0.3D;
     private static final Vec3 ISLAND_VIEW = new Vec3(95.5D, 105.0D, 95.5D);
@@ -282,7 +284,7 @@ public final class FloodedEndShowcase {
         String id = "floodedend.shore_dry";
         startStage(context, id, "The End without FloodedEnd", "Off the island is only the void");
         walkUntil(context, client -> client.player.getY() < FALLEN_Y);
-        ClientGameTestStages.endStage(context, id, 0);
+        ClientGameTestStages.endStage(context, id);
 
         arrive(context, server, Level.END, shore.feet(), shoreView(), false);
         id = "floodedend.shore_flooded";
@@ -309,17 +311,20 @@ public final class FloodedEndShowcase {
         startStage(
                 context, id, "An End ship without FloodedEnd", "It hangs in the sky by its city");
         ClientGameTestPlayerActions.turnTowards(context, city.dryShip(), 20);
+        ClientGameTestStages.hold(context, LOOK_TICKS);
         ClientGameTestStages.endStage(context, id);
 
         arrive(context, server, Level.END, viewpoint, city.centre(), true);
         id = "floodedend.ship_moored";
         startStage(context, id, "The same ship with FloodedEnd", "It floats on the sea");
         ClientGameTestPlayerActions.turnTowards(context, city.mooredShip(), 20);
+        ClientGameTestStages.hold(context, LOOK_TICKS);
         ClientGameTestStages.endStage(context, id);
 
         arrive(context, server, Level.END, ISLAND_VIEW, ISLAND_CENTRE, true);
         id = "floodedend.main_island";
         startStage(context, id, "The main island", "The ground, pillars and exit portal stay dry");
+        ClientGameTestStages.hold(context, ISLAND_TICKS);
         ClientGameTestStages.endStage(context, id);
 
         arrive(context, server, Level.END, shore.feet(), shoreView(), false);
@@ -363,7 +368,8 @@ public final class FloodedEndShowcase {
             final String answer) {
         ClientGameTestCommands.clearChat(context);
         startStage(context, id, title, subtitle);
-        ClientGameTestCommands.typeCommand(context, command, COMMAND_TICKS);
+        ClientGameTestStages.hold(
+                () -> ClientGameTestCommands.typeCommand(context, command, COMMAND_TICKS));
         ClientGameTestCommands.awaitChat(context, answer);
         ClientGameTestStages.endStage(context, id);
     }
@@ -435,11 +441,12 @@ public final class FloodedEndShowcase {
                 LOAD_TIMEOUT_TICKS);
         ClientGameTestPlayerActions.lookAt(context, view);
         ClientGameTestWaits.waitForWholeView(context, IDLE_TICKS, LOAD_TIMEOUT_TICKS);
-        server.runOnServer(
-                s ->
-                        s.getLevel(dimension).getDragons().stream()
-                                .toList()
-                                .forEach(EnderDragon::discard));
+        ClientGameTestWaits.waitForServer(
+                context,
+                server,
+                s -> s.getAverageTickTimeNanos() < SETTLED_TICK_NANOS,
+                LOAD_TIMEOUT_TICKS,
+                "the server to finish generating the view");
         ClientGameTestCommands.clearChat(context);
         context.waitTicks(2);
     }
