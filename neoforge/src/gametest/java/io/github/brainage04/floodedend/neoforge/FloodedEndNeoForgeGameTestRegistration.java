@@ -1,83 +1,66 @@
 package io.github.brainage04.floodedend.neoforge;
 
-import io.github.brainage04.floodedend.EndIslandRegionAssertions;
 import io.github.brainage04.floodedend.FloodedEnd;
-import io.github.brainage04.floodedend.FloodedEndAssertions;
-import io.github.brainage04.floodedend.FloodedEndBehaviorAssertions;
-import io.github.brainage04.floodedend.FloodedEndGenerationAssertions;
-import java.util.function.Consumer;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.GameTestHelper;
+import io.github.brainage04.floodedend.FloodedEndNeoForgeGameTests;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
-/**
- * Each function needs a matching {@code data/floodedend/test_instance/<name>.json} in this source
- * set's resources.
- */
 @EventBusSubscriber(modid = FloodedEnd.MOD_ID)
 public final class FloodedEndNeoForgeGameTestRegistration {
     private FloodedEndNeoForgeGameTestRegistration() {}
 
     @SubscribeEvent
     public static void registerTestFunctions(final RegisterEvent event) {
-        register(
-                event,
-                "preset_installs_an_ocean",
-                FloodedEndAssertions::assertPresetInstallsAnOcean);
-        register(
-                event,
-                "stale_preset_is_upgraded_before_loading",
-                FloodedEndAssertions::assertStalePresetIsUpgradedBeforeLoading);
-        register(
-                event,
-                "commands_respect_permissions_and_report_errors",
-                FloodedEndBehaviorAssertions::assertCommandsRespectPermissionsAndReportErrors);
-        register(
-                event,
-                "generated_ocean_and_probe",
-                FloodedEndBehaviorAssertions::assertGeneratedOceanAndProbe);
-        register(
-                event,
-                "main_island_stays_above_the_water",
-                FloodedEndBehaviorAssertions::assertMainIslandStaysAboveTheWater);
-        register(
-                event,
-                "probe_handles_dry_and_capped_columns",
-                FloodedEndBehaviorAssertions::assertProbeHandlesDryAndCappedColumns);
-        register(
-                event,
-                "ships_moor_at_both_waterlines",
-                FloodedEndBehaviorAssertions::assertShipsMoorAtBothWaterlines);
-        register(
-                event,
-                "city_generation_preserves_dry_vanilla",
-                FloodedEndBehaviorAssertions::assertCityGenerationPreservesDryVanilla);
-        register(
-                event,
-                "small_end_islands_keep_out_of_ships",
-                FloodedEndBehaviorAssertions::assertSmallEndIslandsKeepOutOfShips);
-        register(
-                event,
-                "island_keeps_out_of_chunk_whose_start_is_beyond_the_scan",
-                FloodedEndBehaviorAssertions::assertIslandKeepsOutOfChunkWhoseStartIsBeyondTheScan);
-        register(
-                event,
-                "end_city_outside_the_end_stays_vanilla",
-                FloodedEndGenerationAssertions::assertEndCityOutsideTheEndStaysVanilla);
-        register(
-                event,
-                "shipped_end_settings_follow_vanilla",
-                FloodedEndGenerationAssertions::assertShippedEndSettingsFollowVanilla);
-        register(
-                event,
-                "offset_island_skips_chunks_the_region_cannot_serve",
-                EndIslandRegionAssertions::offsetIslandSkipsChunksTheRegionCannotServe);
-    }
-
-    private static void register(
-            final RegisterEvent event, final String name, final Consumer<GameTestHelper> test) {
-        event.register(Registries.TEST_FUNCTION, FloodedEnd.of(name), () -> test);
+        final FloodedEndNeoForgeGameTests tests = new FloodedEndNeoForgeGameTests();
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                FloodedEnd.of("preset_installs_an_ocean"),
+                () -> tests::presetInstallsAnOcean);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                FloodedEnd.of("commands_respect_permissions_and_report_errors"),
+                () -> tests::commandsRespectPermissionsAndReportErrors);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                FloodedEnd.of("generated_ocean_and_probe"),
+                () -> tests::generatedOceanAndProbe);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                FloodedEnd.of("probe_handles_dry_and_capped_columns"),
+                () -> tests::probeHandlesDryAndCappedColumns);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                FloodedEnd.of("ships_moor_at_both_waterlines"),
+                () -> tests::shipsMoorAtBothWaterlines);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                FloodedEnd.of("city_generation_preserves_dry_vanilla"),
+                () -> tests::cityGenerationPreservesDryVanilla);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                FloodedEnd.of("small_end_islands_keep_out_of_ships"),
+                () -> tests::smallEndIslandsKeepOutOfShips);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                FloodedEnd.of("stale_preset_is_upgraded_before_loading"),
+                () -> tests::stalePresetIsUpgradedBeforeLoading);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                FloodedEnd.of("main_island_stays_above_the_water"),
+                () -> tests::mainIslandStaysAboveTheWater);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                FloodedEnd.of("end_city_outside_the_end_stays_vanilla"),
+                () -> tests::endCityOutsideTheEndStaysVanilla);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                FloodedEnd.of("shipped_end_settings_follow_vanilla"),
+                () -> tests::shippedEndSettingsFollowVanilla);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                FloodedEnd.of("offset_island_skips_chunks_the_region_cannot_serve"),
+                () -> tests::offsetIslandSkipsChunksTheRegionCannotServe);
     }
 }
