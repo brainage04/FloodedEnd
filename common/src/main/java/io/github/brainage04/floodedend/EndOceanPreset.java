@@ -30,16 +30,12 @@ public record EndOceanPreset(String id, int seaLevel, String description) {
             new EndOceanPreset(
                     "moored",
                     58,
-                    "the End sea at the main island's rim (y=57). The island, the exit portal and the obsidian pillars stay "
-                            + "dry; the arrival platform is under water and every End ship is moored at the waterline.");
+                    "the main island, exit portal and pillars stay dry; the arrival platform is under water.");
     public static final EndOceanPreset DROWNED =
             new EndOceanPreset(
                     "drowned",
                     72,
-                    "the End sea eight blocks above the main island's highest ground (y=63). The island, the arrival "
-                            + "platform and every End city base are under water; the exit portal is rebuilt on the water surface "
-                            + "(y=71) with the dragon egg above it, and the obsidian pillars, their crystals and the End ships "
-                            + "stay above the surface.");
+                    "the main island and the ground of every End city are under water; the exit portal floats.");
     public static final List<EndOceanPreset> PRESETS = List.of(MOORED, DROWNED);
 
     public static final String DIRECTORY = "floodedend-preset";

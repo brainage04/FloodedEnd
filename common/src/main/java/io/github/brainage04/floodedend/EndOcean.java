@@ -104,7 +104,9 @@ public record EndOcean(int seaLevel, BlockState fluid, boolean aquifersEnabled) 
         public Component describe() {
             final MutableComponent text = Component.literal(this.x + ", " + this.z + ": ");
             if (this.isFlooded()) {
-                text.append(this.waterBlocks + " blocks of ")
+                text.append(
+                                this.waterBlocks
+                                        + (this.waterBlocks == 1 ? " block of " : " blocks of "))
                         .append(Blocks.WATER.getName())
                         .append(
                                 " from y="

@@ -4,6 +4,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.JsonOps;
+import com.mojang.serialization.Lifecycle;
+import io.github.brainage04.floodedend.command.FloodedEndCommand;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -13,6 +15,8 @@ import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.MappedRegistry;
+import net.minecraft.core.RegistrationInfo;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
@@ -108,6 +112,7 @@ public final class FloodedEndBehaviorAssertions {
             helper.assertTrue(
                     feedback.contains("The chunk at 29999984, 29999984 is not loaded."),
                     "probe explains unloaded chunks");
+            assertDryEndGetsOneFailure(helper);
         } catch (CommandSyntaxException error) {
             throw new AssertionError("the registered commands must execute", error);
         }
@@ -442,29 +447,9 @@ public final class FloodedEndBehaviorAssertions {
                                 city.step(),
                                 city.terrainAdaptation()));
         final var flooded = (NoiseBasedChunkGenerator) end.getChunkSource().getGenerator();
-        final var settings = flooded.generatorSettings().value();
-        // The record's disableMobGeneration accessor is deprecated with no replacement
-        // (NoiseGeneratorSettings.java:32 in 26.3), so the dry copy goes through the codec, which
-        // still carries that field.
-        final RegistryOps<JsonElement> ops =
-                RegistryOps.create(JsonOps.INSTANCE, end.registryAccess());
-        final JsonObject dryJson =
-                NoiseGeneratorSettings.DIRECT_CODEC
-                        .encodeStart(ops, settings)
-                        .getOrThrow(error -> new AssertionError("encode End settings: " + error))
-                        .getAsJsonObject();
-        dryJson.add(
-                "default_fluid",
-                BlockState.CODEC
-                        .encodeStart(ops, Blocks.AIR.defaultBlockState())
-                        .getOrThrow(error -> new AssertionError("encode air: " + error)));
-        dryJson.addProperty("sea_level", 0);
-        final var drySettings =
-                NoiseGeneratorSettings.DIRECT_CODEC
-                        .parse(ops, dryJson)
-                        .getOrThrow(error -> new AssertionError("decode dry settings: " + error));
         final var dry =
-                new NoiseBasedChunkGenerator(flooded.getBiomeSource(), Holder.direct(drySettings));
+                new NoiseBasedChunkGenerator(
+                        flooded.getBiomeSource(), Holder.direct(drySettings(end)));
         int ships = 0;
         for (int seed = 0; seed < 16; seed++) {
             final var expected =
@@ -755,6 +740,56 @@ public final class FloodedEndBehaviorAssertions {
                 .getCommands()
                 .getDispatcher()
                 .execute("floodedend " + arguments, source);
+    }
+
+    /** A data pack can give {@code minecraft:end} its dry settings back. */
+    private static void assertDryEndGetsOneFailure(final GameTestHelper helper) {
+        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+        final var dryEnd =
+                new MappedRegistry<>(Registries.NOISE_SETTINGS, Lifecycle.stable())
+                        .register(
+                                NoiseGeneratorSettings.END,
+                                drySettings(end),
+                                RegistrationInfo.BUILT_IN);
+        final Feedback feedback = new Feedback();
+        helper.assertValueEqual(
+                FloodedEndCommand.reportOcean(
+                        end.getServer().createCommandSourceStack().withSource(feedback),
+                        new NoiseBasedChunkGenerator(
+                                end.getChunkSource().getGenerator().getBiomeSource(), dryEnd)),
+                0,
+                "status of a dry End fails");
+        helper.assertValueEqual(
+                feedback.messages,
+                List.of("[FloodedEnd] The End is dry: its ocean is not active."),
+                "a dry End gets one line");
+    }
+
+    /** The End's settings with vanilla's sea: none. */
+    private static NoiseGeneratorSettings drySettings(final ServerLevel end) {
+        final var settings =
+                ((NoiseBasedChunkGenerator) end.getChunkSource().getGenerator())
+                        .generatorSettings()
+                        .value();
+        // The record's disableMobGeneration accessor is deprecated with no replacement
+        // (NoiseGeneratorSettings.java:32 in 26.3), so the dry copy goes through the codec, which
+        // still carries that field.
+        final RegistryOps<JsonElement> ops =
+                RegistryOps.create(JsonOps.INSTANCE, end.registryAccess());
+        final JsonObject dryJson =
+                NoiseGeneratorSettings.DIRECT_CODEC
+                        .encodeStart(ops, settings)
+                        .getOrThrow(error -> new AssertionError("encode End settings: " + error))
+                        .getAsJsonObject();
+        dryJson.add(
+                "default_fluid",
+                BlockState.CODEC
+                        .encodeStart(ops, Blocks.AIR.defaultBlockState())
+                        .getOrThrow(error -> new AssertionError("encode air: " + error)));
+        dryJson.addProperty("sea_level", 0);
+        return NoiseGeneratorSettings.DIRECT_CODEC
+                .parse(ops, dryJson)
+                .getOrThrow(error -> new AssertionError("decode dry settings: " + error));
     }
 
     static final class Feedback implements CommandSource {

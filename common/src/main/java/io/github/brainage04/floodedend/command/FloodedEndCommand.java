@@ -21,6 +21,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import org.jetbrains.annotations.Nullable;
 
 public final class FloodedEndCommand {
@@ -146,11 +147,15 @@ public final class FloodedEndCommand {
         if (level == null) {
             return fail(source, "The End is not loaded.");
         }
-        if (!EndOcean.generatesFromEndSettings(level.getChunkSource().getGenerator())) {
+        return reportOcean(source, level.getChunkSource().getGenerator());
+    }
+
+    public static int reportOcean(final CommandSourceStack source, final ChunkGenerator generator) {
+        if (!EndOcean.generatesFromEndSettings(generator)) {
             return fail(source, "That dimension is not generated as an End, so it has no End sea.");
         }
 
-        final EndOcean ocean = EndOcean.of(level);
+        final EndOcean ocean = EndOcean.of(generator);
         if (!ocean.flooded()) {
             return fail(source, "The End is dry: its ocean is not active.");
         }

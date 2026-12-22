@@ -80,10 +80,13 @@ public final class FloodedEndAssertions {
                     2,
                     "list works before restart");
             helper.assertTrue(
-                    feedback.contains("Preset: installed."),
+                    feedback.contains(
+                                    "Preset: installed. The End: sea level 58, filled with Water, aquifers off.")
+                            && !feedback.contains("y="),
                     "list distinguishes files on disk from live generation");
             helper.assertTrue(
-                    feedback.contains("after the next server start"),
+                    feedback.contains(
+                            "It applies to End chunks generated after the next server start."),
                     "apply explains when world generation changes");
             helper.assertTrue(
                     !feedback.contains("installed but disabled")
