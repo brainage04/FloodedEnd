@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.util.List;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -52,9 +51,10 @@ public final class FloodedEndCommand {
                                 .then(
                                         Commands.argument("preset", StringArgumentType.word())
                                                 .suggests(
-                                                        (context, builder) ->
-                                                                SharedSuggestionProvider.suggest(
-                                                                        presetIds(), builder))
+                                                        (context, builder) -> {
+                                                            presetIds().forEach(builder::suggest);
+                                                            return builder.buildFuture();
+                                                        })
                                                 .executes(FloodedEndCommand::applyPreset)))
                 .then(Commands.literal("clear").executes(FloodedEndCommand::clearPreset));
     }
