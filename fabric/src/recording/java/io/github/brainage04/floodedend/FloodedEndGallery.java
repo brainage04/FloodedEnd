@@ -43,8 +43,11 @@ public final class FloodedEndGallery implements FabricClientGameTest {
     private static final int FIRST_CITY_CHUNK = 64;
     private static final int LAST_CITY_CHUNK = 400;
     private static final int VIEW_ANGLES = 24;
-    private static final double SHIP_DISTANCE = 46.0D;
-    private static final double BOAT_DISTANCE = 26.0D;
+    private static final double SHIP_DISTANCE = 40.0D;
+    private static final double BOAT_DISTANCE = 30.0D;
+    // Turns the sailor away from the ship, so that neither hides the other.
+    private static final float SHIP_ASIDE = 17.0F;
+    private static final float BOAT_PITCH = 4.0F;
     private static final int BOAT_TICKS = 20;
 
     private NaturalGallery gallery;
@@ -64,10 +67,10 @@ public final class FloodedEndGallery implements FabricClientGameTest {
         if (ship || boat) {
             final AABB hull = gallery.server().computeOnServer(server -> findShip(end(server.overworld())));
             if (ship) {
-                fly("02-end-ship-afloat", viewOf(hull, SHIP_DISTANCE, 15.0D));
+                fly("02-end-ship-afloat", viewOf(hull, SHIP_DISTANCE, 13.0D));
             }
             if (boat) {
-                sail("03-sail-to-an-end-ship", viewOf(hull, BOAT_DISTANCE, 1.0D));
+                sail("03-sail-to-an-end-ship", beside(viewOf(hull, BOAT_DISTANCE, 0.5D)));
             }
         }
     }
@@ -163,7 +166,7 @@ public final class FloodedEndGallery implements FabricClientGameTest {
                 "None of " + ships + " End city ships lies below sea level " + level.getSeaLevel());
     }
 
-    /** Looks at the ship from the water side: the angle from which most of its hull is in sight. */
+    /** Looks at the side of the ship, from the angle at which most of its hull is in sight. */
     private GalleryView viewOf(final AABB hull, final double distance, final double height) {
         return gallery.server()
                 .computeOnServer(
@@ -171,7 +174,8 @@ public final class FloodedEndGallery implements FabricClientGameTest {
                             final ServerLevel level = end(server.overworld());
                             final Vec3 centre = hull.getCenter();
                             GalleryView best = null;
-                            int bestSeen = 0;
+                            double bestScore = 0.0D;
+                            final boolean alongX = hull.getXsize() > hull.getZsize();
                             for (int step = 0; step < VIEW_ANGLES; step++) {
                                 final double angle = step * Math.TAU / VIEW_ANGLES;
                                 final Vec3 eye =
@@ -179,9 +183,12 @@ public final class FloodedEndGallery implements FabricClientGameTest {
                                                 centre.x + Math.cos(angle) * distance,
                                                 level.getSeaLevel() + height,
                                                 centre.z + Math.sin(angle) * distance);
-                                final int seen = visibleCorners(level, eye, hull);
-                                if (seen > bestSeen) {
-                                    bestSeen = seen;
+                                final double fromBow =
+                                        Math.abs(alongX ? Math.cos(angle) : Math.sin(angle));
+                                final double score =
+                                        visibleCorners(level, eye, hull) * (1.0D - 0.6D * fromBow);
+                                if (score > bestScore) {
+                                    bestScore = score;
                                     best =
                                             new GalleryView(
                                                     eye,
@@ -192,6 +199,10 @@ public final class FloodedEndGallery implements FabricClientGameTest {
                             ClientGameTestScenes.require(best != null, "No clear view of the ship at " + centre);
                             return best;
                         });
+    }
+
+    private static GalleryView beside(final GalleryView view) {
+        return new GalleryView(view.position(), view.yaw() + SHIP_ASIDE, BOAT_PITCH);
     }
 
     private static int visibleCorners(final ServerLevel level, final Vec3 eye, final AABB hull) {
