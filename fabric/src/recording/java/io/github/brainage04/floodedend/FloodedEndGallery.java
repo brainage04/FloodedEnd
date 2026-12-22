@@ -7,7 +7,7 @@ import io.github.brainage04.minecraftmodconventions.NaturalGallery;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.CameraType;
-import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,13 +17,17 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructureSets;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -33,12 +37,11 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 public final class FloodedEndGallery implements FabricClientGameTest {
     private static final GalleryView START = new GalleryView(104.5D, 93.0D, 0.5D, 0.0F, 0.0F);
     private static final GalleryView MAIN_ISLAND =
-            new GalleryView(-60.5D, 104.0D, 175.5D, -161.0F, 13.0F);
+            new GalleryView(-45.5D, 94.0D, 128.5D, -160.5F, 11.0F);
 
     // End cities start 1008 blocks from the middle, past the outer ring of void.
     private static final int FIRST_CITY_CHUNK = 64;
-    private static final int LAST_CITY_CHUNK = 200;
-    private static final int CITY_CHUNK_WIDTH = 60;
+    private static final int LAST_CITY_CHUNK = 400;
     private static final int VIEW_ANGLES = 24;
     private static final double SHIP_DISTANCE = 46.0D;
     private static final double BOAT_DISTANCE = 26.0D;
@@ -119,27 +122,45 @@ public final class FloodedEndGallery implements FabricClientGameTest {
                 viewer, end(viewer.level()), view.position(), view.yaw(), view.pitch());
     }
 
-    /** The first ship of an End city that lies on the water. */
+    /** The nearest ship of an End city that lies on the water. */
     private static AABB findShip(final ServerLevel level) {
-        final Vec3i size =
+        final StructureTemplate ship =
                 level.getStructureTemplateManager()
-                        .getOrCreate(Identifier.withDefaultNamespace("end_city/ship"))
-                        .getSize();
-        for (int x = FIRST_CITY_CHUNK; x <= LAST_CITY_CHUNK; x++) {
-            for (int z = -CITY_CHUNK_WIDTH; z <= CITY_CHUNK_WIDTH; z++) {
-                for (StructureStart start :
-                        level.getChunk(x, z, ChunkStatus.STRUCTURE_STARTS).getAllStarts().values()) {
-                    for (StructurePiece piece : start.getPieces()) {
-                        if (piece instanceof TemplateStructurePiece template
-                                && template.template().getSize().equals(size)
-                                && piece.getBoundingBox().minY() < level.getSeaLevel()) {
-                            return AABB.of(piece.getBoundingBox());
+                        .getOrCreate(Identifier.withDefaultNamespace("end_city/ship"));
+        final RandomSpreadStructurePlacement cities =
+                (RandomSpreadStructurePlacement)
+                        level.registryAccess()
+                                .lookupOrThrow(Registries.STRUCTURE_SET)
+                                .getOrThrow(BuiltinStructureSets.END_CITIES)
+                                .value()
+                                .placement();
+        final int spacing = cities.spacing();
+        int ships = 0;
+        for (int ring = FIRST_CITY_CHUNK / spacing; ring <= LAST_CITY_CHUNK / spacing; ring++) {
+            for (int x = -ring; x <= ring; x++) {
+                for (int z = -ring; z <= ring; z += Math.abs(x) == ring ? 1 : 2 * ring) {
+                    final ChunkPos city =
+                            cities.getPotentialStructureChunk(
+                                    level.getSeed(), x * spacing, z * spacing);
+                    for (StructureStart start :
+                            level.getChunk(city.x(), city.z(), ChunkStatus.STRUCTURE_STARTS)
+                                    .getAllStarts()
+                                    .values()) {
+                        for (StructurePiece piece : start.getPieces()) {
+                            if (piece instanceof TemplateStructurePiece template
+                                    && template.template() == ship) {
+                                ships++;
+                                if (piece.getBoundingBox().minY() < level.getSeaLevel()) {
+                                    return AABB.of(piece.getBoundingBox());
+                                }
+                            }
                         }
                     }
                 }
             }
         }
-        throw new AssertionError("No End city ship on the water");
+        throw new AssertionError(
+                "None of " + ships + " End city ships lies below sea level " + level.getSeaLevel());
     }
 
     /** Looks at the ship from the water side: the angle from which most of its hull is in sight. */
