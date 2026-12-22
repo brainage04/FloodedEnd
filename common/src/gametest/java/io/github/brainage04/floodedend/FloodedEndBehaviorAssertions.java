@@ -90,8 +90,8 @@ public final class FloodedEndBehaviorAssertions {
                     "a dimension that does not generate from the End's settings has no End ocean");
             helper.assertTrue(
                     feedback.contains(
-                            "minecraft:overworld does not generate from the minecraft:end noise"
-                                    + " settings"),
+                            "[FloodedEnd] minecraft:overworld does not generate from the minecraft:end noise"
+                                    + " settings, so it is left alone."),
                     "status names the dimension it rejects");
             helper.assertValueEqual(command(source, "preset list"), 2, "both presets are listed");
             helper.assertTrue(

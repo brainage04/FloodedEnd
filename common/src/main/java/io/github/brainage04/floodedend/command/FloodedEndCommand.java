@@ -153,7 +153,7 @@ public final class FloodedEndCommand {
             return fail(
                     source,
                     name(level)
-                            + " does not generate from the minecraft:end noise settings, so FloodedEnd leaves it alone.");
+                            + " does not generate from the minecraft:end noise settings, so it is left alone.");
         }
 
         final EndOcean ocean = EndOcean.of(level);
