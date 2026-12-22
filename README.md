@@ -30,7 +30,7 @@ FloodedEnd is a server-side Fabric and NeoForge mod for Minecraft 26.3 that puts
 All commands require gamemaster permission (level 2).
 
 - `/floodedend status [dimension]` - reports a dimension's live sea level and default fluid (the End by default), and fails if it has no active ocean
-- `/floodedend probe [x z [dimension]]` - reads a loaded column, with its surface block, water depth and highest non-water block, where you stand without coordinates, and in the End unless a dimension is given with them
+- `/floodedend probe [x z [dimension]]` - reads a loaded column, with its water depth and the top of its ground, where you stand without coordinates, and in the End unless a dimension is given with them
 - `/floodedend preset list` - lists the presets and the live ocean settings, and says whether the preset data pack is installed, and whether `/datapack disable` turned it off
 - `/floodedend preset apply <moored|drowned>` - installs a sea-level preset for the next server start
 - `/floodedend preset clear` - removes the installed preset for the next server start

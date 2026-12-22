@@ -80,10 +80,10 @@ public final class FloodedEndAssertions {
                     2,
                     "list works before restart");
             helper.assertTrue(
-                    feedback.contains("This world's preset data pack is installed"),
+                    feedback.contains("Preset: installed."),
                     "list distinguishes files on disk from live generation");
             helper.assertTrue(
-                    feedback.contains("Restart the server"),
+                    feedback.contains("after the next server start"),
                     "apply explains when world generation changes");
             helper.assertTrue(
                     !feedback.contains("installed but disabled")
@@ -107,8 +107,7 @@ public final class FloodedEndAssertions {
                         "apply says how to enable a preset that /datapack disable switched off");
                 FloodedEndBehaviorAssertions.command(source, "preset list");
                 helper.assertTrue(
-                        feedback.contains(
-                                "This world's preset data pack is installed but disabled"),
+                        feedback.contains("Preset: installed but disabled."),
                         "list reports a disabled preset");
             } finally {
                 worldData.setDataConfiguration(original);

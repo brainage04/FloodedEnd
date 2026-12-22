@@ -74,7 +74,7 @@ public final class FloodedEndBehaviorAssertions {
             helper.assertValueEqual(command(source, "status"), 1, "the live End ocean is active");
             helper.assertTrue(
                     feedback.contains(
-                            "[FloodedEnd] minecraft:the_end: End sea level 58, default fluid minecraft:water"),
+                            "[FloodedEnd] The End: sea level 58, filled with Water, aquifers off."),
                     "status reads the live generator");
             helper.assertValueEqual(
                     EndOceanPreset.MOORED.seaLevel(),
@@ -90,9 +90,8 @@ public final class FloodedEndBehaviorAssertions {
                     "a dimension that does not generate from the End's settings has no End ocean");
             helper.assertTrue(
                     feedback.contains(
-                            "[FloodedEnd] minecraft:overworld does not generate from the minecraft:end noise"
-                                    + " settings, so it is left alone."),
-                    "status names the dimension it rejects");
+                            "[FloodedEnd] That dimension is not generated as an End, so it has no End sea."),
+                    "status rejects a dimension that is no End");
             helper.assertValueEqual(command(source, "preset list"), 2, "both presets are listed");
             helper.assertTrue(
                     feedback.contains("moored") && feedback.contains("drowned"),
@@ -107,7 +106,7 @@ public final class FloodedEndBehaviorAssertions {
                     0,
                     "probing an unloaded chunk fails");
             helper.assertTrue(
-                    feedback.contains("No minecraft:the_end chunk loaded"),
+                    feedback.contains("The chunk at 29999984, 29999984 is not loaded."),
                     "probe explains unloaded chunks");
         } catch (CommandSyntaxException error) {
             throw new AssertionError("the registered commands must execute", error);
@@ -146,22 +145,15 @@ public final class FloodedEndBehaviorAssertions {
                     command(source, "probe 512 512"), 1, "explicit probe coordinates work");
             helper.assertTrue(
                     feedback.contains(
-                            "minecraft:the_end column (512, 512): surface minecraft:water at y=57;"
-                                    + " water 58 blocks from y=0 to y=57"),
+                            "[FloodedEnd] 512, 512: 58 blocks of Water from y=0 to y=57, no ground."),
                     "probe describes real blocks");
             helper.assertValueEqual(
                     command(elsewhere, "probe"),
                     0,
                     "without coordinates, probe reads the source's own dimension");
             helper.assertTrue(
-                    feedback.contains(
-                            helper.getLevel().dimension().identifier()
-                                    + " column ("
-                                    + here.getX()
-                                    + ", "
-                                    + here.getZ()
-                                    + ")"),
-                    "probe names the dimension it read");
+                    feedback.contains("] " + here.getX() + ", " + here.getZ() + ": no water"),
+                    "probe says which column it read");
             helper.assertValueEqual(
                     command(elsewhere, "probe 512 512 minecraft:the_end"),
                     1,
@@ -251,27 +243,27 @@ public final class FloodedEndBehaviorAssertions {
             for (int y : waterYs) {
                 level.setBlock(cursor.setY(y), Blocks.WATER.defaultBlockState(), 2);
             }
-            final String waterOnly = EndOcean.probe(level, origin.getX(), origin.getZ()).describe();
+            final String waterOnly =
+                    EndOcean.probe(level, origin.getX(), origin.getZ()).describe().getString();
             for (int y : waterYs) {
                 level.setBlock(cursor.setY(y), Blocks.AIR.defaultBlockState(), 2);
             }
-            final String airOnly = EndOcean.probe(level, origin.getX(), origin.getZ()).describe();
-            final String column = "column (" + origin.getX() + ", " + origin.getZ() + "): ";
+            final String airOnly =
+                    EndOcean.probe(level, origin.getX(), origin.getZ()).describe().getString();
+            final String column = origin.getX() + ", " + origin.getZ() + ": ";
             helper.assertValueEqual(
                     List.of(waterOnly, airOnly),
                     List.of(
-                            column
-                                    + "surface minecraft:water at y="
-                                    + top
-                                    + "; water 3 blocks from y=-1 to y="
-                                    + top
-                                    + "; no non-water block",
-                            column + "only air; no water"),
+                            column + "3 blocks of Water from y=-1 to y=" + top + ", no ground.",
+                            column + "no water, no ground."),
                     "the probe of water at y=-1, y=0 and the top build layer, then of air only");
             level.setBlock(origin, Blocks.END_STONE.defaultBlockState(), 2);
             final EndOcean.Column dry = EndOcean.probe(level, origin.getX(), origin.getZ());
             helper.assertTrue(
-                    !dry.isFlooded() && dry.describe().endsWith("; no water"),
+                    !dry.isFlooded()
+                            && dry.describe()
+                                    .getString()
+                                    .contains(": no water, top of the ground: End Stone at y="),
                     "dry columns report no water");
             level.setBlock(origin.above(), Blocks.WATER.defaultBlockState(), 2);
             level.setBlock(origin.above(3), Blocks.WATER.defaultBlockState(), 2);
@@ -291,7 +283,7 @@ public final class FloodedEndBehaviorAssertions {
                     OptionalInt.of(origin.getY() + 4),
                     "solid cap is the highest non-water block");
             helper.assertValueEqual(
-                    capped.surface(), "minecraft:end_stone", "solid cap is the surface");
+                    capped.land().getBlock(), Blocks.END_STONE, "solid cap is the ground");
         } finally {
             for (int i = 0; i < original.size(); i++) {
                 level.setBlock(

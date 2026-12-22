@@ -18,6 +18,7 @@ import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
@@ -118,29 +119,25 @@ public final class FloodedEndCommand {
         return EndOceanPreset.PRESETS.stream().map(EndOceanPreset::id).toList();
     }
 
-    private static String name(final ServerLevel level) {
-        return level.dimension().identifier().toString();
-    }
-
     private static int fail(final CommandSourceStack source, final String message) {
-        source.sendFailure(chat(ChatFormatting.RED, message));
+        source.sendFailure(chat(ChatFormatting.RED, Component.literal(message)));
         return 0;
     }
 
-    private static void inform(final CommandSourceStack source, final String message) {
+    private static void inform(final CommandSourceStack source, final Component message) {
         source.sendSuccess(() -> chat(ChatFormatting.YELLOW, message), false);
     }
 
     private static void succeed(final CommandSourceStack source, final String message) {
-        source.sendSuccess(() -> chat(ChatFormatting.GREEN, message), true);
+        source.sendSuccess(() -> chat(ChatFormatting.GREEN, Component.literal(message)), true);
     }
 
-    private static Component chat(final ChatFormatting colour, final String message) {
+    private static Component chat(final ChatFormatting colour, final Component message) {
         return Component.empty()
                 .append(
                         Component.literal("[" + FloodedEnd.MOD_NAME + "] ")
                                 .withStyle(ChatFormatting.GRAY))
-                .append(Component.literal(message).withStyle(colour));
+                .append(message.copy().withStyle(colour));
     }
 
     private static int status(
@@ -150,17 +147,15 @@ public final class FloodedEndCommand {
             return fail(source, "The End is not loaded.");
         }
         if (!EndOcean.generatesFromEndSettings(level.getChunkSource().getGenerator())) {
-            return fail(
-                    source,
-                    name(level)
-                            + " does not generate from the minecraft:end noise settings, so it is left alone.");
+            return fail(source, "That dimension is not generated as an End, so it has no End sea.");
         }
 
         final EndOcean ocean = EndOcean.of(level);
-        inform(source, name(level) + ": " + ocean.describe());
-        return ocean.flooded()
-                ? 1
-                : fail(source, name(level) + " is dry; the ocean world generation is not active.");
+        if (!ocean.flooded()) {
+            return fail(source, "The End is dry: its ocean is not active.");
+        }
+        inform(source, Component.literal("The End: ").append(ocean.describe()));
+        return 1;
     }
 
     private static int listPresets(final CommandContext<CommandSourceStack> context) {
@@ -169,12 +164,13 @@ public final class FloodedEndCommand {
         for (EndOceanPreset preset : EndOceanPreset.PRESETS) {
             inform(
                     source,
-                    "Preset "
-                            + preset.id()
-                            + ": End sea level "
-                            + preset.seaLevel()
-                            + " – "
-                            + preset.description());
+                    Component.literal(
+                            "Preset "
+                                    + preset.id()
+                                    + ": sea level "
+                                    + preset.seaLevel()
+                                    + " – "
+                                    + preset.description()));
         }
 
         final String state;
@@ -185,13 +181,13 @@ public final class FloodedEndCommand {
         } else {
             state = "installed";
         }
-        final String live = end == null ? "" : " (" + EndOcean.of(end).describe() + ")";
+        final MutableComponent answer = Component.literal("Preset: " + state + ".");
+        if (end != null) {
+            answer.append(" The End: ").append(EndOcean.of(end).describe());
+        }
         inform(
                 source,
-                "This world's preset data pack is "
-                        + state
-                        + live
-                        + ". Presets change world generation, so they apply to chunks generated after the next server start.");
+                answer.append(" Presets apply to chunks generated after the next server start."));
         warnIfDisabled(source);
         return EndOceanPreset.PRESETS.size();
     }
@@ -201,7 +197,7 @@ public final class FloodedEndCommand {
                 && EndOceanPreset.disabled(source.getServer())) {
             fail(
                     source,
-                    "The preset data pack is disabled in this world and will not load. Run "
+                    "The preset is disabled in this world and will not load. Run "
                             + "/datapack enable \""
                             + EndOceanPreset.PACK_ID
                             + "\", then restart the server.");
@@ -228,14 +224,9 @@ public final class FloodedEndCommand {
                 source,
                 "Installed the "
                         + id
-                        + " preset (End sea level "
+                        + " preset (sea level "
                         + preset.seaLevel()
-                        + ") as "
-                        + EndOceanPreset.DIRECTORY
-                        + " in this world's data packs. Restart the server before generating "
-                        + "the chunks you want the new waterline in, then run /"
-                        + COMMAND_NAME
-                        + " status.");
+                        + "). It applies to End chunks generated after the next server start.");
         warnIfDisabled(source);
         return 1;
     }
@@ -252,8 +243,9 @@ public final class FloodedEndCommand {
 
         succeed(
                 source,
-                "Cleared the preset data pack; this world generates the shipped End ocean again after the "
-                        + "next server start.");
+                "Cleared the preset. End chunks generated after the next server start get sea level "
+                        + EndOceanPreset.MOORED.seaLevel()
+                        + " again.");
         return 1;
     }
 
@@ -268,11 +260,11 @@ public final class FloodedEndCommand {
         final int x = position.getX();
         final int z = position.getZ();
         if (!level.hasChunk(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z))) {
-            return fail(source, "No " + name(level) + " chunk loaded at " + x + ", " + z + ".");
+            return fail(source, "The chunk at " + x + ", " + z + " is not loaded.");
         }
 
         final EndOcean.Column column = EndOcean.probe(level, x, z);
-        inform(source, name(level) + " " + column.describe());
+        inform(source, column.describe());
         return column.isFlooded() ? 1 : 0;
     }
 }

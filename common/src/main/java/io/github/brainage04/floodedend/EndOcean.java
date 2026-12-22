@@ -2,7 +2,8 @@ package io.github.brainage04.floodedend;
 
 import java.util.OptionalInt;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -53,25 +54,18 @@ public record EndOcean(int seaLevel, BlockState fluid, boolean aquifersEnabled) 
         return this.seaLevel - 1;
     }
 
-    public String describe() {
-        return "End sea level "
-                + this.seaLevel
-                + ", default fluid "
-                + name(this.fluid)
-                + ", aquifers "
-                + (this.aquifersEnabled ? "enabled" : "disabled")
-                + ", water surface y="
-                + this.waterSurfaceY();
+    public Component describe() {
+        return Component.literal("sea level " + this.seaLevel + ", filled with ")
+                .append(this.fluid.getBlock().getName())
+                .append(", aquifers " + (this.aquifersEnabled ? "on" : "off") + ".");
     }
 
     public static Column probe(final ServerLevel level, final int x, final int z) {
         final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(x, 0, z);
-        OptionalInt surfaceY = OptionalInt.empty();
         OptionalInt waterSurfaceY = OptionalInt.empty();
         OptionalInt deepestWaterY = OptionalInt.empty();
         int waterBlocks = 0;
         OptionalInt landY = OptionalInt.empty();
-        BlockState surface = Blocks.AIR.defaultBlockState();
         BlockState land = Blocks.AIR.defaultBlockState();
 
         for (int y = level.getMinY(); y <= level.getMaxY(); y++) {
@@ -80,82 +74,52 @@ public record EndOcean(int seaLevel, BlockState fluid, boolean aquifersEnabled) 
                 continue;
             }
 
-            surfaceY = OptionalInt.of(y);
-            surface = state;
-
             if (state.is(Blocks.WATER)) {
                 if (waterBlocks == 0) {
-                    deepestWaterY = surfaceY;
+                    deepestWaterY = OptionalInt.of(y);
                 }
                 waterBlocks++;
-                waterSurfaceY = surfaceY;
+                waterSurfaceY = OptionalInt.of(y);
             } else {
-                landY = surfaceY;
+                landY = OptionalInt.of(y);
                 land = state;
             }
         }
 
-        return new Column(
-                x,
-                z,
-                surfaceY,
-                name(surface),
-                waterSurfaceY,
-                deepestWaterY,
-                waterBlocks,
-                landY,
-                name(land));
-    }
-
-    private static String name(final BlockState state) {
-        return BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        return new Column(x, z, waterSurfaceY, deepestWaterY, waterBlocks, landY, land);
     }
 
     public record Column(
             int x,
             int z,
-            OptionalInt surfaceY,
-            String surface,
             OptionalInt waterSurfaceY,
             OptionalInt deepestWaterY,
             int waterBlocks,
             OptionalInt landY,
-            String land) {
+            BlockState land) {
         public boolean isFlooded() {
             return this.waterBlocks > 0;
         }
 
-        public String describe() {
-            final String column =
-                    "column ("
-                            + this.x
-                            + ", "
-                            + this.z
-                            + "): "
-                            + (this.surfaceY.isPresent()
-                                    ? "surface "
-                                            + this.surface
-                                            + " at y="
-                                            + this.surfaceY.getAsInt()
-                                    : "only air");
-            if (!this.isFlooded()) {
-                return column + "; no water";
+        public Component describe() {
+            final MutableComponent text = Component.literal(this.x + ", " + this.z + ": ");
+            if (this.isFlooded()) {
+                text.append(this.waterBlocks + " blocks of ")
+                        .append(Blocks.WATER.getName())
+                        .append(
+                                " from y="
+                                        + this.deepestWaterY.getAsInt()
+                                        + " to y="
+                                        + this.waterSurfaceY.getAsInt());
+            } else {
+                text.append("no water");
             }
-
-            return column
-                    + "; water "
-                    + this.waterBlocks
-                    + " blocks from y="
-                    + this.deepestWaterY.getAsInt()
-                    + " to y="
-                    + this.waterSurfaceY.getAsInt()
-                    + "; "
-                    + (this.landY.isPresent()
-                            ? "highest non-water block "
-                                    + this.land
-                                    + " at y="
-                                    + this.landY.getAsInt()
-                            : "no non-water block");
+            if (this.landY.isEmpty()) {
+                return text.append(", no ground.");
+            }
+            return text.append(", top of the ground: ")
+                    .append(this.land.getBlock().getName())
+                    .append(" at y=" + this.landY.getAsInt() + ".");
         }
     }
 }
