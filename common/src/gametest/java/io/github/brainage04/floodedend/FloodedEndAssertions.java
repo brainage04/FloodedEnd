@@ -80,7 +80,7 @@ public final class FloodedEndAssertions {
                     2,
                     "list works before restart");
             helper.assertTrue(
-                    feedback.contains("this world's preset data pack is installed"),
+                    feedback.contains("This world's preset data pack is installed"),
                     "list distinguishes files on disk from live generation");
             helper.assertTrue(
                     feedback.contains("Restart the server"),
@@ -108,7 +108,7 @@ public final class FloodedEndAssertions {
                 FloodedEndBehaviorAssertions.command(source, "preset list");
                 helper.assertTrue(
                         feedback.contains(
-                                "this world's preset data pack is installed but disabled"),
+                                "This world's preset data pack is installed but disabled"),
                         "list reports a disabled preset");
             } finally {
                 worldData.setDataConfiguration(original);
@@ -125,7 +125,7 @@ public final class FloodedEndAssertions {
                     0,
                     "clear fails when no preset exists");
             helper.assertTrue(
-                    feedback.contains("No FloodedEnd preset is installed."),
+                    feedback.contains("No preset is installed."),
                     "an absent preset gets honest feedback");
         } catch (IOException | CommandSyntaxException error) {
             throw new AssertionError("the preset could not be installed or cleared", error);

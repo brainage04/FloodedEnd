@@ -74,7 +74,7 @@ public final class FloodedEndBehaviorAssertions {
             helper.assertValueEqual(command(source, "status"), 1, "the live End ocean is active");
             helper.assertTrue(
                     feedback.contains(
-                            "minecraft:the_end: End sea level 58, default fluid minecraft:water"),
+                            "[FloodedEnd] minecraft:the_end: End sea level 58, default fluid minecraft:water"),
                     "status reads the live generator");
             helper.assertValueEqual(
                     EndOceanPreset.MOORED.seaLevel(),
@@ -100,7 +100,7 @@ public final class FloodedEndBehaviorAssertions {
             helper.assertValueEqual(
                     command(source, "preset apply unknown"), 0, "unknown presets fail");
             helper.assertTrue(
-                    feedback.contains("Unknown FloodedEnd preset 'unknown'"),
+                    feedback.contains("Unknown preset 'unknown'"),
                     "unknown preset feedback is useful");
             helper.assertValueEqual(
                     command(source, "probe 29999984 29999984"),
