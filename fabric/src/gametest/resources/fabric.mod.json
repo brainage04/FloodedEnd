@@ -12,5 +12,11 @@
 		"fabric-client-gametest": [
 			"io.github.brainage04.floodedend.FloodedEndClientGameTest"
 		]
-	}
+	},
+	"mixins": [
+		{
+			"config": "floodedend-recording.mixins.json",
+			"environment": "client"
+		}
+	]
 }

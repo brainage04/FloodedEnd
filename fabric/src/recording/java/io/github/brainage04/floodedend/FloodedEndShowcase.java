@@ -7,8 +7,10 @@ import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
 import java.util.Properties;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -19,6 +21,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -44,7 +47,6 @@ public final class FloodedEndShowcase {
                     Registries.DIMENSION,
                     Identifier.fromNamespaceAndPath("floodedend_film", "dry_end"));
     private static final Identifier SHIP = Identifier.withDefaultNamespace("end_city/ship");
-    private static final String SEED = "1234567890";
     private static final int RENDER_DISTANCE = 16;
     private static final int LOAD_TIMEOUT_TICKS = 6000;
     private static final int IDLE_TICKS = 5;
@@ -57,14 +59,17 @@ public final class FloodedEndShowcase {
     private static final int SHORE_REACH = 200;
     private static final int SHORE_LINES = 12;
     private static final int SHORE_LINE_STEP = 12;
-    /** Blocks of solid shore the player walks over before the edge. */
-    private static final int SHORE_LAND = 4;
 
-    private static final int SHORE_SLOPE = 4;
+    /** Blocks of solid shore the player walks over before the edge. */
+    private static final int SHORE_LAND = 3;
+
+    private static final int SHORE_MAX_SLOPE = 16;
     private static final int SHORE_OPEN = 24;
 
-    /** From stepping off to deep below the island, still above the height where the void hurts. */
-    private static final int WALK_OFF_TICKS = 60;
+    private static final int WALK_TIMEOUT_TICKS = 200;
+
+    /** Deep below the island, still above the height where the void hurts. */
+    private static final double FALLEN_Y = 5.0D;
 
     private static final int SWIM_TICKS = 30;
     private static final double VIEW_DISTANCE = 1.55D;
@@ -91,19 +96,17 @@ public final class FloodedEndShowcase {
         }
     }
 
-    private record Shore(BlockPos stand, Direction outward) {
+    private record Shore(BlockPos stand, Direction outward, int slope) {
         Vec3 feet() {
             return Vec3.atBottomCenterOf(this.stand);
         }
 
         BlockPos sea() {
-            return this.stand.relative(this.outward, SHORE_LAND + SHORE_SLOPE + SHORE_OPEN / 2);
+            return this.stand.relative(this.outward, SHORE_LAND + this.slope + SHORE_OPEN / 2);
         }
     }
 
     public static Properties serverProperties(final Properties properties) {
-        properties.setProperty("level-seed", SEED);
-        properties.setProperty("generate-structures", "true");
         properties.setProperty("view-distance", Integer.toString(RENDER_DISTANCE));
         properties.setProperty("max-tick-time", "-1");
         return properties;
@@ -143,7 +146,11 @@ public final class FloodedEndShowcase {
                 wet.getChunkSource()
                         .getGenerator()
                         .findNearestMapStructure(
-                                wet, HolderSet.direct(structure), around, CITY_SEARCH_RADIUS, false);
+                                wet,
+                                HolderSet.direct(structure),
+                                around,
+                                CITY_SEARCH_RADIUS,
+                                false);
         if (found == null) {
             return null;
         }
@@ -166,8 +173,7 @@ public final class FloodedEndShowcase {
 
     private static StructureStart start(
             final ServerLevel level, final Structure structure, final BlockPos origin) {
-        return level.getChunk(
-                        origin.getX() >> 4, origin.getZ() >> 4, ChunkStatus.STRUCTURE_STARTS)
+        return level.getChunk(origin.getX() >> 4, origin.getZ() >> 4, ChunkStatus.STRUCTURE_STARTS)
                 .getStartForStructure(structure);
     }
 
@@ -175,7 +181,7 @@ public final class FloodedEndShowcase {
         if (start == null) {
             return null;
         }
-        final StructureTemplate template = level.getServer().getStructureManager().getOrCreate(SHIP);
+        final StructureTemplate template = level.getStructureTemplateManager().getOrCreate(SHIP);
         for (final StructurePiece piece : start.getPieces()) {
             if (piece instanceof TemplateStructurePiece part && part.template() == template) {
                 return piece.getBoundingBox();
@@ -184,45 +190,59 @@ public final class FloodedEndShowcase {
         return null;
     }
 
+    /** The island edge near the city with the shortest slope down to open water. */
     private static Shore findShore(
             final ServerLevel wet, final ServerLevel dry, final BlockPos origin) {
+        Shore best = null;
         for (int line = 0; line < SHORE_LINES; line++) {
             final int offset = (line % 2 == 0 ? 1 : -1) * ((line + 1) / 2) * SHORE_LINE_STEP;
             for (final Direction outward : Direction.Plane.HORIZONTAL) {
                 final BlockPos from = origin.relative(outward.getClockWise(), offset);
                 for (int distance = 0; distance < SHORE_REACH; distance++) {
                     final BlockPos edge = from.relative(outward, distance);
-                    if (isEdge(dry, edge, outward, true)
-                            && isEdge(dry, edge, outward, false)
-                            && isEdge(wet, edge, outward, false)) {
-                        return new Shore(
-                                edge.atY(height(dry, edge, false)).immutable(), outward);
+                    final int most = best == null ? SHORE_MAX_SLOPE : best.slope() - 1;
+                    final int slope = slope(dry, edge, outward, true);
+                    if (slope <= most
+                            && slope(dry, edge, outward, false) <= most
+                            && slope(wet, edge, outward, false) <= most) {
+                        best =
+                                new Shore(
+                                        edge.atY(height(dry, edge, false)),
+                                        outward,
+                                        slope(dry, edge, outward, false));
                     }
                 }
             }
         }
-        throw new AssertionError("No island edge near " + origin + " drops into open water");
+        check(best != null, "No island edge near " + origin + " drops into open water");
+        return best;
     }
 
-    /** Level or falling ground for a few blocks, then nothing but the sea or the void. */
-    private static boolean isEdge(
+    /**
+     * How many blocks the ground falls away after a few blocks of dry land, until there is only sea
+     * or void. {@link Integer#MAX_VALUE} when the ground rises, the land is too short or the open
+     * part is too narrow.
+     */
+    private static int slope(
             final ServerLevel level,
             final BlockPos from,
             final Direction outward,
             final boolean noiseOnly) {
         int previous = Integer.MAX_VALUE;
-        for (int step = 0; step < SHORE_LAND + SHORE_SLOPE + SHORE_OPEN; step++) {
+        int slope = 0;
+        for (int step = 0; step < SHORE_LAND + slope + SHORE_OPEN; step++) {
             final int height = height(level, from.relative(outward, step), noiseOnly);
-            final boolean land = step < SHORE_LAND;
-            final boolean open = step >= SHORE_LAND + SHORE_SLOPE;
             if (height > previous
-                    || land && height <= EndOceanPreset.MOORED.seaLevel()
-                    || open && height > level.getMinY()) {
-                return false;
+                    || step < SHORE_LAND && height <= EndOceanPreset.MOORED.seaLevel()
+                    || slope > SHORE_MAX_SLOPE) {
+                return Integer.MAX_VALUE;
+            }
+            if (step >= SHORE_LAND && height > level.getMinY()) {
+                slope++;
             }
             previous = height;
         }
-        return true;
+        return slope;
     }
 
     private static int height(
@@ -245,7 +265,12 @@ public final class FloodedEndShowcase {
             final ClientGameTestContext context, final TestDedicatedServerContext server) {
         ClientGameTestStages.allowSettingForTake(
                 context, "renderDistance", "an End city and its ship need this distance to fit");
-        context.runOnClient(client -> client.options.renderDistance().set(RENDER_DISTANCE));
+        context.runOnClient(
+                client -> {
+                    client.options.renderDistance().set(RENDER_DISTANCE);
+                    // The server sends chunks only out to the distance the client last told it.
+                    client.options.broadcastOptions();
+                });
         server.runOnServer(
                 s ->
                         s.getCommands()
@@ -256,23 +281,27 @@ public final class FloodedEndShowcase {
         arrive(context, server, DRY_END, shore.feet(), shoreView(), false);
         String id = "floodedend.shore_dry";
         startStage(context, id, "The End without FloodedEnd", "Off the island is only the void");
-        walkOff(context, WALK_OFF_TICKS);
-        server.runOnServer(
-                s ->
-                        check(
-                                player(s).getY() < EndOceanPreset.MOORED.seaLevel() - 20,
-                                "The player must fall into the void"));
+        walkUntil(context, client -> client.player.getY() < FALLEN_Y);
         ClientGameTestStages.endStage(context, id, 0);
 
         arrive(context, server, Level.END, shore.feet(), shoreView(), false);
         id = "floodedend.shore_flooded";
         startStage(context, id, "The End with FloodedEnd", "Off the same island is the sea");
-        walkOff(context, WALK_OFF_TICKS);
+        walkUntil(context, client -> client.player.isInWater());
+        context.getInput().holdKey(options -> options.keyUp);
         context.getInput().holdKey(options -> options.keyJump);
         context.waitTicks(SWIM_TICKS);
-        server.runOnServer(s -> check(player(s).isInWater(), "The player must be in the sea"));
+        server.runOnServer(
+                s ->
+                        check(
+                                player(s)
+                                        .level()
+                                        .getFluidState(player(s).blockPosition().below())
+                                        .is(FluidTags.WATER),
+                                "The player must swim in the sea"));
         ClientGameTestStages.endStage(context, id);
         context.getInput().releaseKey(options -> options.keyJump);
+        context.getInput().releaseKey(options -> options.keyUp);
 
         final Vec3 viewpoint = cityView();
         arrive(context, server, DRY_END, viewpoint, city.centre(), true);
@@ -290,8 +319,7 @@ public final class FloodedEndShowcase {
 
         arrive(context, server, Level.END, ISLAND_VIEW, ISLAND_CENTRE, true);
         id = "floodedend.main_island";
-        startStage(
-                context, id, "The main island", "The ground, pillars and exit portal stay dry");
+        startStage(context, id, "The main island", "The ground, pillars and exit portal stay dry");
         ClientGameTestStages.endStage(context, id);
 
         arrive(context, server, Level.END, shore.feet(), shoreView(), false);
@@ -340,9 +368,10 @@ public final class FloodedEndShowcase {
         ClientGameTestStages.endStage(context, id);
     }
 
-    private static void walkOff(final ClientGameTestContext context, final int ticks) {
+    private static void walkUntil(
+            final ClientGameTestContext context, final Predicate<Minecraft> arrived) {
         context.getInput().holdKey(options -> options.keyUp);
-        context.waitTicks(ticks);
+        context.waitFor(arrived::test, WALK_TIMEOUT_TICKS);
         context.getInput().releaseKey(options -> options.keyUp);
     }
 
@@ -365,6 +394,26 @@ public final class FloodedEndShowcase {
             final Vec3 stand,
             final Vec3 view,
             final boolean flying) {
+        // A film may load terrain between two scenes only when it changes dimension (rule R13).
+        if (context.computeOnClient(client -> client.level.dimension() == dimension)) {
+            server.runOnServer(
+                    s -> {
+                        final BlockPos spawn = s.overworld().getRespawnData().pos();
+                        player(s)
+                                .teleportTo(
+                                        s.overworld(),
+                                        spawn.getX(),
+                                        spawn.getY(),
+                                        spawn.getZ(),
+                                        Set.of(),
+                                        0.0F,
+                                        0.0F,
+                                        true);
+                    });
+            context.waitFor(
+                    client -> client.level != null && client.level.dimension() == Level.OVERWORLD,
+                    LOAD_TIMEOUT_TICKS);
+        }
         server.runOnServer(
                 s -> {
                     final ServerPlayer player = player(s);
