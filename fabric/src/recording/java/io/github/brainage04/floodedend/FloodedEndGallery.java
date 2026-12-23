@@ -58,57 +58,66 @@ public final class FloodedEndGallery implements FabricClientGameTest {
     }
 
     private void takePictures(final NaturalGallery session) {
-        gallery = session;
-        if (gallery.wants("01-main-island-at-sea")) {
-            fly("01-main-island-at-sea", MAIN_ISLAND);
+        this.gallery = session;
+        if (this.gallery.wants("01-main-island-at-sea")) {
+            this.fly("01-main-island-at-sea", MAIN_ISLAND);
         }
-        final boolean ship = gallery.wants("02-end-ship-afloat");
-        final boolean boat = gallery.wants("03-sail-to-an-end-ship");
+        final boolean ship = this.gallery.wants("02-end-ship-afloat");
+        final boolean boat = this.gallery.wants("03-sail-to-an-end-ship");
         if (ship || boat) {
-            final AABB hull = gallery.server().computeOnServer(server -> findShip(end(server.overworld())));
+            final AABB hull =
+                    this.gallery
+                            .server()
+                            .computeOnServer(server -> findShip(end(server.overworld())));
             if (ship) {
-                fly("02-end-ship-afloat", viewOf(hull, SHIP_DISTANCE, 13.0D));
+                this.fly("02-end-ship-afloat", this.viewOf(hull, SHIP_DISTANCE, 13.0D));
             }
             if (boat) {
-                sail("03-sail-to-an-end-ship", beside(viewOf(hull, BOAT_DISTANCE, 0.5D)));
+                this.sail("03-sail-to-an-end-ship", beside(this.viewOf(hull, BOAT_DISTANCE, 0.5D)));
             }
         }
     }
 
     private void fly(final String picture, final GalleryView view) {
-        gallery.onServer(
+        this.gallery.onServer(
                 viewer -> {
                     viewer.setGameMode(GameType.SPECTATOR);
                     enter(viewer, view);
                 });
-        gallery.look(view, CameraType.FIRST_PERSON);
-        gallery.settle();
-        gallery.hideHud(true);
-        gallery.context().waitTick();
-        gallery.capture(picture);
-        gallery.hideHud(false);
+        this.gallery.look(view, CameraType.FIRST_PERSON);
+        this.gallery.settle();
+        this.gallery.hideHud(true);
+        this.gallery.context().waitTick();
+        this.gallery.capture(picture);
+        this.gallery.hideHud(false);
     }
 
     private void sail(final String picture, final GalleryView view) {
-        gallery.onServer(
+        this.gallery.onServer(
                 viewer -> {
                     viewer.setGameMode(GameType.SURVIVAL);
                     sailor().equip(viewer);
                     enter(viewer, view);
                     final Entity boat =
                             EntityTypes.OAK_BOAT.create(viewer.level(), EntitySpawnReason.COMMAND);
-                    boat.snapTo(view.position().x, view.position().y, view.position().z, view.yaw(), 0.0F);
+                    boat.snapTo(
+                            view.position().x,
+                            view.position().y,
+                            view.position().z,
+                            view.yaw(),
+                            0.0F);
                     viewer.level().addFreshEntity(boat);
                     ClientGameTestScenes.require(
-                            viewer.startRiding(boat, true, false), "The viewer must sit in the boat");
+                            viewer.startRiding(boat, true, false),
+                            "The viewer must sit in the boat");
                 });
-        gallery.look(view, CameraType.THIRD_PERSON_BACK);
-        gallery.settle();
-        gallery.turnClient(view);
-        gallery.context().waitTicks(BOAT_TICKS);
-        gallery.clearHud();
-        gallery.capture(picture);
-        gallery.onServer(
+        this.gallery.look(view, CameraType.THIRD_PERSON_BACK);
+        this.gallery.settle();
+        this.gallery.turnClient(view);
+        this.gallery.context().waitTicks(BOAT_TICKS);
+        this.gallery.clearHud();
+        this.gallery.capture(picture);
+        this.gallery.onServer(
                 viewer -> {
                     final Entity boat = viewer.getVehicle();
                     viewer.stopRiding();
@@ -168,7 +177,8 @@ public final class FloodedEndGallery implements FabricClientGameTest {
 
     /** Looks at the side of the ship, from the angle at which most of its hull is in sight. */
     private GalleryView viewOf(final AABB hull, final double distance, final double height) {
-        return gallery.server()
+        return this.gallery
+                .server()
                 .computeOnServer(
                         server -> {
                             final ServerLevel level = end(server.overworld());
@@ -196,7 +206,8 @@ public final class FloodedEndGallery implements FabricClientGameTest {
                                                     GalleryView.pitchTowards(eye, centre));
                                 }
                             }
-                            ClientGameTestScenes.require(best != null, "No clear view of the ship at " + centre);
+                            ClientGameTestScenes.require(
+                                    best != null, "No clear view of the ship at " + centre);
                             return best;
                         });
     }

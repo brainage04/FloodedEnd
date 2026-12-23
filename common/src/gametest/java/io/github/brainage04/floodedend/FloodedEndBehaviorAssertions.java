@@ -1,12 +1,12 @@
 package io.github.brainage04.floodedend;
 
-import io.github.brainage04.floodedend.gametest.ServerGameTest;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.Lifecycle;
 import io.github.brainage04.floodedend.command.FloodedEndCommand;
+import io.github.brainage04.floodedend.gametest.ServerGameTest;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
