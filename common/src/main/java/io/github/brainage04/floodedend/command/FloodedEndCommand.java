@@ -129,8 +129,8 @@ public final class FloodedEndCommand {
         source.sendSuccess(() -> chat(ChatFormatting.YELLOW, message), false);
     }
 
-    private static void succeed(final CommandSourceStack source, final String message) {
-        source.sendSuccess(() -> chat(ChatFormatting.GREEN, Component.literal(message)), true);
+    private static void succeed(final CommandSourceStack source, final Component message) {
+        source.sendSuccess(() -> chat(ChatFormatting.GREEN, message), true);
     }
 
     private static Component chat(final ChatFormatting colour, final Component message) {
@@ -166,16 +166,16 @@ public final class FloodedEndCommand {
     private static int listPresets(final CommandContext<CommandSourceStack> context) {
         final CommandSourceStack source = context.getSource();
         final ServerLevel end = end(context);
+        final MutableComponent answer = Component.empty();
         for (EndOceanPreset preset : EndOceanPreset.PRESETS) {
-            inform(
-                    source,
-                    Component.literal(
-                            "Preset "
-                                    + preset.id()
-                                    + ": sea level "
-                                    + preset.seaLevel()
-                                    + " – "
-                                    + preset.description()));
+            answer.append(
+                    "Preset "
+                            + preset.id()
+                            + ": sea level "
+                            + preset.seaLevel()
+                            + " – "
+                            + preset.description()
+                            + "\n");
         }
 
         final String state;
@@ -186,27 +186,27 @@ public final class FloodedEndCommand {
         } else {
             state = "installed";
         }
-        final MutableComponent answer = Component.literal("Preset: " + state + ".");
+        answer.append("Preset: " + state + ".");
         if (end != null) {
             answer.append(" The End: ").append(EndOcean.of(end).describe());
         }
-        inform(
-                source,
-                answer.append(" Presets apply to chunks generated after the next server start."));
-        warnIfDisabled(source);
+        answer.append(" Presets apply to chunks generated after the next server start.");
+        inform(source, answer.append(disabledWarning(source)));
         return EndOceanPreset.PRESETS.size();
     }
 
-    private static void warnIfDisabled(final CommandSourceStack source) {
-        if (EndOceanPreset.installed(source.getServer())
-                && EndOceanPreset.disabled(source.getServer())) {
-            fail(
-                    source,
-                    "The preset is disabled in this world and will not load. Run "
-                            + "/datapack enable \""
-                            + EndOceanPreset.PACK_ID
-                            + "\", then restart the server.");
+    /** A line for the end of an answer, empty while nothing is wrong. */
+    private static Component disabledWarning(final CommandSourceStack source) {
+        if (!EndOceanPreset.installed(source.getServer())
+                || !EndOceanPreset.disabled(source.getServer())) {
+            return Component.empty();
         }
+        return Component.literal(
+                        "\nThe preset is disabled in this world and will not load. Run "
+                                + "/datapack enable \""
+                                + EndOceanPreset.PACK_ID
+                                + "\", then restart the server.")
+                .withStyle(ChatFormatting.RED);
     }
 
     private static int applyPreset(final CommandContext<CommandSourceStack> context) {
@@ -227,12 +227,13 @@ public final class FloodedEndCommand {
 
         succeed(
                 source,
-                "Installed the "
-                        + id
-                        + " preset (sea level "
-                        + preset.seaLevel()
-                        + "). It applies to End chunks generated after the next server start.");
-        warnIfDisabled(source);
+                Component.literal(
+                                "Installed the "
+                                        + id
+                                        + " preset (sea level "
+                                        + preset.seaLevel()
+                                        + "). It applies to End chunks generated after the next server start.")
+                        .append(disabledWarning(source)));
         return 1;
     }
 
@@ -248,9 +249,10 @@ public final class FloodedEndCommand {
 
         succeed(
                 source,
-                "Cleared the preset. End chunks generated after the next server start get sea level "
-                        + EndOceanPreset.MOORED.seaLevel()
-                        + " again.");
+                Component.literal(
+                        "Cleared the preset. End chunks generated after the next server start get sea level "
+                                + EndOceanPreset.MOORED.seaLevel()
+                                + " again."));
         return 1;
     }
 

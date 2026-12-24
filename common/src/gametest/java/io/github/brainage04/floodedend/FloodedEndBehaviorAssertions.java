@@ -98,7 +98,10 @@ public final class FloodedEndBehaviorAssertions {
                     feedback.contains(
                             "[FloodedEnd] That dimension is not generated as an End, so it has no End sea."),
                     "status rejects a dimension that is no End");
+            final int before = feedback.messages.size();
             helper.assertValueEqual(command(source, "preset list"), 2, "both presets are listed");
+            helper.assertValueEqual(
+                    feedback.messages.size() - before, 1, "one answer names the mod once");
             helper.assertTrue(
                     feedback.contains("moored") && feedback.contains("drowned"),
                     "list names both presets");

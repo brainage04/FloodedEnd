@@ -110,6 +110,9 @@ public final class FloodedEndAssertions {
                 helper.assertTrue(
                         feedback.contains("/datapack enable \"file/floodedend-preset\""),
                         "apply says how to enable a preset that /datapack disable switched off");
+                helper.assertTrue(
+                        !feedback.contains("[FloodedEnd] The preset is disabled"),
+                        "the warning belongs to the answer and does not name the mod again");
                 FloodedEndBehaviorAssertions.command(source, "preset list");
                 helper.assertTrue(
                         feedback.contains("Preset: installed but disabled."),
