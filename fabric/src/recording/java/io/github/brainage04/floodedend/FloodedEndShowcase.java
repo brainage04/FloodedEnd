@@ -25,6 +25,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -93,7 +94,7 @@ public final class FloodedEndShowcase {
     private static final float GLIDE_SPEED = 0.01F;
 
     /** A little more than the glide covers at that speed, its start included. */
-    private static final double GLIDE_BLOCKS = 6.0D;
+    private static final double GLIDE_BLOCKS = 12.0D;
 
     private static final long SETTLED_TICK_NANOS = 10_000_000L;
     private static final double VIEW_DISTANCE = 1.55D;
@@ -414,9 +415,13 @@ public final class FloodedEndShowcase {
             final String subtitle) {
         context.getInput().holdKey(options -> options.keyUp);
         context.waitTicks(GLIDE_START_TICKS);
+        final ChunkPos start = context.computeOnClient(client -> client.player.chunkPosition());
         startStage(context, id, title, subtitle);
         context.waitTicks(GLIDE_TICKS);
         endStage(context, id);
+        if (!context.computeOnClient(client -> client.player.chunkPosition()).equals(start)) {
+            FAULTS.add(id + ": the glide leaves its chunk, so GLIDE_BLOCKS is too small");
+        }
         context.getInput().releaseKey(options -> options.keyUp);
     }
 
