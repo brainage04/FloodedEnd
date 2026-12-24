@@ -568,7 +568,11 @@ public final class FloodedEndShowcase {
                         client.level != null
                                 && client.level.dimension() == dimension
                                 && client.gui.screen() == null
-                                && client.player.position().distanceTo(stand) < 0.5D,
+                                && client.player.position().distanceTo(stand) < 0.5D
+                                // A teleport to the same place still turns the player, so it must
+                                // have arrived before the camera is aimed.
+                                && client.player.getYRot() == 0.0F
+                                && client.player.getXRot() == 0.0F,
                 LOAD_TIMEOUT_TICKS);
     }
 
