@@ -43,7 +43,7 @@ import net.minecraft.world.phys.Vec3;
  * The showcase film. {@code floodedend_film:dry_end} is an End with vanilla's own sea settings and
  * the same seed, so each pair shows one place without and with the mod's ocean.
  */
-@SuppressWarnings("UnstableApiUsage")
+@SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
 public final class FloodedEndShowcase {
     private static final ResourceKey<Level> DRY_END =
             ResourceKey.create(
@@ -176,7 +176,6 @@ public final class FloodedEndShowcase {
         }
         check(city != null, "No End city with a moored ship was found");
         shore = findShore(wet, dry, city.origin());
-        System.out.println("[FE] city=" + city + " shore=" + shore);
     }
 
     private static City findCity(
