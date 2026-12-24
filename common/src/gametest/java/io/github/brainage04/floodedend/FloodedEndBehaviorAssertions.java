@@ -806,6 +806,15 @@ public final class FloodedEndBehaviorAssertions {
 
     static final class Feedback implements CommandSource {
         private final List<String> messages = new ArrayList<>();
+        private final boolean acceptsSuccess;
+
+        Feedback() {
+            this(true);
+        }
+
+        Feedback(final boolean acceptsSuccess) {
+            this.acceptsSuccess = acceptsSuccess;
+        }
 
         @Override
         public void sendSystemMessage(final Component message) {
@@ -818,7 +827,7 @@ public final class FloodedEndBehaviorAssertions {
 
         @Override
         public boolean acceptsSuccess() {
-            return true;
+            return this.acceptsSuccess;
         }
 
         @Override

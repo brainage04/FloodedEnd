@@ -113,6 +113,14 @@ public final class FloodedEndAssertions {
                 helper.assertTrue(
                         !feedback.contains("[FloodedEnd] The preset is disabled"),
                         "the warning belongs to the answer and does not name the mod again");
+                for (final String command : List.of("preset apply moored", "preset list")) {
+                    final var failures = new FloodedEndBehaviorAssertions.Feedback(false);
+                    FloodedEndBehaviorAssertions.command(source.withSource(failures), command);
+                    helper.assertTrue(
+                            failures.contains("/datapack enable")
+                                    && !failures.contains("Preset: installed"),
+                            command + " warns a player who has command feedback off");
+                }
                 FloodedEndBehaviorAssertions.command(source, "preset list");
                 helper.assertTrue(
                         feedback.contains("Preset: installed but disabled."),
