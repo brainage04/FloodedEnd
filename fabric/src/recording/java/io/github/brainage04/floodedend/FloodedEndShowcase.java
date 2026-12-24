@@ -101,6 +101,8 @@ public final class FloodedEndShowcase {
     private static final Vec3 ISLAND_VIEW = new Vec3(95.5D, 105.0D, 95.5D);
     private static final Vec3 ISLAND_CENTRE = new Vec3(0.5D, 62.0D, 0.5D);
 
+    private static final List<String> FAULTS = new ArrayList<>();
+
     private static City city;
     private static Shore shore;
 
@@ -328,7 +330,7 @@ public final class FloodedEndShowcase {
         String id = "floodedend.shore_dry";
         startStage(context, id, "The End without FloodedEnd", "Off the island is only the void");
         walkOffTheEdge(context, client -> client.player.getY() < FALLEN_Y);
-        ClientGameTestStages.endStage(context, id);
+        endStage(context, id);
 
         final Vec3 surface =
                 walkEnd.with(Direction.Axis.Y, EndOceanPreset.MOORED.seaLevel() + 1.0D);
@@ -353,7 +355,7 @@ public final class FloodedEndShowcase {
                                         .getFluidState(player(s).blockPosition().below())
                                         .is(FluidTags.WATER),
                                 "The player must swim in the sea"));
-        ClientGameTestStages.endStage(context, id);
+        endStage(context, id);
         context.getInput().releaseKey(options -> options.keyJump);
 
         final Vec3 viewpoint = cityView();
@@ -399,6 +401,7 @@ public final class FloodedEndShowcase {
                 "Goes back to the normal sea level",
                 "floodedend preset clear",
                 "Cleared the preset");
+        check(FAULTS.isEmpty(), String.join("\n", FAULTS));
     }
 
     /**
@@ -413,7 +416,7 @@ public final class FloodedEndShowcase {
         context.waitTicks(GLIDE_START_TICKS);
         startStage(context, id, title, subtitle);
         context.waitTicks(GLIDE_TICKS);
-        ClientGameTestStages.endStage(context, id);
+        endStage(context, id);
         context.getInput().releaseKey(options -> options.keyUp);
     }
 
@@ -429,7 +432,7 @@ public final class FloodedEndShowcase {
         ClientGameTestStages.hold(
                 () -> ClientGameTestCommands.typeCommand(context, command, COMMAND_TICKS));
         ClientGameTestCommands.awaitChat(context, answer);
-        ClientGameTestStages.endStage(context, id);
+        endStage(context, id);
     }
 
     private static void walkOffTheEdge(
@@ -491,7 +494,10 @@ public final class FloodedEndShowcase {
         }
         // A chunk is first drawn when the camera can see it, so it looks round along the path
         // first.
-        for (final Vec3 point : path) {
+        final Vec3 begin = flying ? glideStart(stand, view) : stand;
+        final List<Vec3> points = new ArrayList<>(path);
+        points.add(begin);
+        for (final Vec3 point : points) {
             place(context, server, dimension, point, true);
             for (final Direction side : Direction.values()) {
                 if (side != Direction.UP) {
@@ -500,8 +506,7 @@ public final class FloodedEndShowcase {
                 }
             }
         }
-        final Vec3 start = flying ? glideStart(stand, view) : stand;
-        place(context, server, dimension, start, flying);
+        place(context, server, dimension, begin, flying);
         ClientGameTestPlayerActions.lookAt(context, view);
         ClientGameTestWaits.waitForWholeView(context, IDLE_TICKS, LOAD_TIMEOUT_TICKS);
         ClientGameTestWaits.waitForServer(
@@ -532,8 +537,7 @@ public final class FloodedEndShowcase {
     }
 
     private static double glideStart(final double from, final double way) {
-        final double chunk =
-                SectionPos.sectionToBlockCoord(SectionPos.blockToSectionCoord(from));
+        final double chunk = SectionPos.sectionToBlockCoord(SectionPos.blockToSectionCoord(from));
         return Math.clamp(
                 from,
                 chunk + Math.max(0.0D, -way) + 0.5D,
@@ -566,6 +570,15 @@ public final class FloodedEndShowcase {
                                 && client.gui.screen() == null
                                 && client.player.position().distanceTo(stand) < 0.5D,
                 LOAD_TIMEOUT_TICKS);
+    }
+
+    /** A run takes long, so it reports the faults of every scene together. */
+    private static void endStage(final ClientGameTestContext context, final String id) {
+        try {
+            ClientGameTestStages.endStage(context, id);
+        } catch (final AssertionError fault) {
+            FAULTS.add(id + ": " + fault.getMessage());
+        }
     }
 
     private static void startStage(
