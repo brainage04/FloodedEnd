@@ -1,5 +1,6 @@
 package io.github.brainage04.floodedend;
 
+import io.github.brainage04.floodedend.gametest.ServerGameTest;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -26,6 +27,7 @@ public final class EndIslandRegionAssertions {
      * that offsets it into the neighbouring chunk moves the structure scan past the chunks the
      * generation region serves, and the region throws for those instead of returning null.
      */
+    @ServerGameTest(maxTicks = 100)
     public static void offsetIslandSkipsChunksTheRegionCannotServe(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final Holder<Biome> biome =

@@ -1,7 +1,0 @@
-{
-  "environment": "minecraft:default",
-  "structure": "minecraftmodconventions:empty",
-  "max_ticks": 20,
-  "type": "minecraft:function",
-  "function": "floodedend:preset_installs_an_ocean"
-}

@@ -6,6 +6,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.Lifecycle;
 import io.github.brainage04.floodedend.command.FloodedEndCommand;
+import io.github.brainage04.floodedend.gametest.ServerGameTest;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -60,6 +61,7 @@ public final class FloodedEndBehaviorAssertions {
 
     private FloodedEndBehaviorAssertions() {}
 
+    @ServerGameTest(maxTicks = 100)
     public static void assertCommandsRespectPermissionsAndReportErrors(
             final GameTestHelper helper) {
         final Feedback feedback = new Feedback();
@@ -96,7 +98,10 @@ public final class FloodedEndBehaviorAssertions {
                     feedback.contains(
                             "[FloodedEnd] That dimension is not generated as an End, so it has no End sea."),
                     "status rejects a dimension that is no End");
+            final int before = feedback.messages.size();
             helper.assertValueEqual(command(source, "preset list"), 2, "both presets are listed");
+            helper.assertValueEqual(
+                    feedback.messages.size() - before, 1, "one answer names the mod once");
             helper.assertTrue(
                     feedback.contains("moored") && feedback.contains("drowned"),
                     "list names both presets");
@@ -119,6 +124,7 @@ public final class FloodedEndBehaviorAssertions {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 100)
     public static void assertGeneratedOceanAndProbe(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         helper.assertTrue(end != null, "the End is loaded");
@@ -175,6 +181,7 @@ public final class FloodedEndBehaviorAssertions {
      * seed {@code THE_END_UNDER_WATER.md} was measured with, straight from the End's noise, and
      * logs the numbers the documentation quotes.
      */
+    @ServerGameTest
     public static void assertMainIslandStaysAboveTheWater(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         helper.assertTrue(end != null, "the End is loaded");
@@ -230,6 +237,7 @@ public final class FloodedEndBehaviorAssertions {
         return generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, end, randomState) - 1;
     }
 
+    @ServerGameTest(maxTicks = 100)
     public static void assertProbeHandlesDryAndCappedColumns(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final BlockPos origin = helper.absolutePos(new BlockPos(1, 1, 1));
@@ -300,6 +308,7 @@ public final class FloodedEndBehaviorAssertions {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 100)
     public static void assertShipsMoorAtBothWaterlines(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         final var generator = end.getChunkSource().getGenerator();
@@ -428,6 +437,7 @@ public final class FloodedEndBehaviorAssertions {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 100)
     public static void assertCityGenerationPreservesDryVanilla(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         final var city =
@@ -509,6 +519,7 @@ public final class FloodedEndBehaviorAssertions {
      * city's ship is, grows vanilla's island feature over it and compares every block of the hull's
      * box with the state it had before the island.
      */
+    @ServerGameTest(maxTicks = 100)
     public static void assertSmallEndIslandsKeepOutOfShips(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         final RegistryAccess access = end.registryAccess();
@@ -582,6 +593,7 @@ public final class FloodedEndBehaviorAssertions {
      * city's start is one chunk farther from the island than the scan reaches ({@link
      * EndShipMooring}), so the island must leave that chunk to the structures it holds.
      */
+    @ServerGameTest(maxTicks = 100)
     public static void assertIslandKeepsOutOfChunkWhoseStartIsBeyondTheScan(
             final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
@@ -794,6 +806,15 @@ public final class FloodedEndBehaviorAssertions {
 
     static final class Feedback implements CommandSource {
         private final List<String> messages = new ArrayList<>();
+        private final boolean acceptsSuccess;
+
+        Feedback() {
+            this(true);
+        }
+
+        Feedback(final boolean acceptsSuccess) {
+            this.acceptsSuccess = acceptsSuccess;
+        }
 
         @Override
         public void sendSystemMessage(final Component message) {
@@ -806,7 +827,7 @@ public final class FloodedEndBehaviorAssertions {
 
         @Override
         public boolean acceptsSuccess() {
-            return true;
+            return this.acceptsSuccess;
         }
 
         @Override

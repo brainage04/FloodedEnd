@@ -71,8 +71,12 @@ public final class FloodedEndShowcase {
     private static final double FALLEN_Y = 5.0D;
 
     private static final int SWIM_TICKS = 30;
-    private static final int LOOK_TICKS = 30;
-    private static final int ISLAND_TICKS = 60;
+    private static final int GLIDE_START_TICKS = 10;
+    private static final int GLIDE_TICKS = 40;
+
+    /** Slow enough that no new chunks come into view during a stage. */
+    private static final float GLIDE_SPEED = 0.01F;
+
     private static final long SETTLED_TICK_NANOS = 10_000_000L;
     private static final double VIEW_DISTANCE = 1.55D;
     private static final double VIEW_HEIGHT = 0.3D;
@@ -308,24 +312,15 @@ public final class FloodedEndShowcase {
         final Vec3 viewpoint = cityView();
         arrive(context, server, DRY_END, viewpoint, city.centre(), true);
         id = "floodedend.ship_dry";
-        startStage(
-                context, id, "An End ship without FloodedEnd", "It hangs in the sky by its city");
-        ClientGameTestPlayerActions.turnTowards(context, city.dryShip(), 20);
-        ClientGameTestStages.hold(context, LOOK_TICKS);
-        ClientGameTestStages.endStage(context, id);
+        glide(context, id, "An End ship without FloodedEnd", "It hangs in the sky by its city");
 
         arrive(context, server, Level.END, viewpoint, city.centre(), true);
         id = "floodedend.ship_moored";
-        startStage(context, id, "The same ship with FloodedEnd", "It floats on the sea");
-        ClientGameTestPlayerActions.turnTowards(context, city.mooredShip(), 20);
-        ClientGameTestStages.hold(context, LOOK_TICKS);
-        ClientGameTestStages.endStage(context, id);
+        glide(context, id, "The same ship with FloodedEnd", "It floats on the sea");
 
         arrive(context, server, Level.END, ISLAND_VIEW, ISLAND_CENTRE, true);
         id = "floodedend.main_island";
-        startStage(context, id, "The main island", "The ground, pillars and exit portal stay dry");
-        ClientGameTestStages.hold(context, ISLAND_TICKS);
-        ClientGameTestStages.endStage(context, id);
+        glide(context, id, "The main island", "The ground, pillars and exit portal stay dry");
 
         arrive(context, server, Level.END, shore.feet(), shoreView(), false);
         final BlockPos sea = shore.sea();
@@ -357,6 +352,20 @@ public final class FloodedEndShowcase {
                 "Goes back to the normal sea level",
                 "floodedend preset clear",
                 "Cleared the preset");
+    }
+
+    /** Flies towards the view, already moving when the stage starts and still moving when it ends. */
+    private static void glide(
+            final ClientGameTestContext context,
+            final String id,
+            final String title,
+            final String subtitle) {
+        context.getInput().holdKey(options -> options.keyUp);
+        context.waitTicks(GLIDE_START_TICKS);
+        startStage(context, id, title, subtitle);
+        context.waitTicks(GLIDE_TICKS);
+        ClientGameTestStages.endStage(context, id);
+        context.getInput().releaseKey(options -> options.keyUp);
     }
 
     private static void command(
@@ -430,6 +439,7 @@ public final class FloodedEndShowcase {
                     player.setDeltaMovement(Vec3.ZERO);
                     player.teleportTo(level, stand.x, stand.y, stand.z, Set.of(), 0.0F, 0.0F, true);
                     player.getAbilities().flying = flying;
+                    player.getAbilities().setFlyingSpeed(GLIDE_SPEED);
                     player.onUpdateAbilities();
                 });
         context.waitFor(

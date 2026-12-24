@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
+import io.github.brainage04.floodedend.gametest.ServerGameTest;
 import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayList;
@@ -50,6 +51,7 @@ public final class FloodedEndGenerationAssertions {
      * Highlands generates them, are not the flooded End: their End cities must be vanilla's, also
      * where vanilla stands a city on the water of the Overworld's sea.
      */
+    @ServerGameTest(maxTicks = 100)
     public static void assertEndCityOutsideTheEndStaysVanilla(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final RegistryAccess access = level.registryAccess();
@@ -135,6 +137,7 @@ public final class FloodedEndGenerationAssertions {
      * differ from the vanilla data pack's copy in the fluid and the sea level only, so a Minecraft
      * update that changes the End's terrain fails here instead of being silently overridden.
      */
+    @ServerGameTest(maxTicks = 100)
     public static void assertShippedEndSettingsFollowVanilla(final GameTestHelper helper) {
         final MinecraftServer server = helper.getLevel().getServer();
         final ServerLevel end = server.getLevel(Level.END);

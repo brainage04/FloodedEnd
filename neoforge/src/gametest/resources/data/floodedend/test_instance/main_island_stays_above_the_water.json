@@ -1,7 +1,0 @@
-{
-  "environment": "minecraft:default",
-  "structure": "minecraftmodconventions:empty",
-  "max_ticks": 20,
-  "type": "minecraft:function",
-  "function": "floodedend:main_island_stays_above_the_water"
-}

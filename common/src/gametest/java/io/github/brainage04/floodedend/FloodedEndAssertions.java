@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.JsonOps;
+import io.github.brainage04.floodedend.gametest.ServerGameTest;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -29,6 +30,7 @@ import net.minecraft.world.level.storage.WorldData;
 public final class FloodedEndAssertions {
     private FloodedEndAssertions() {}
 
+    @ServerGameTest
     public static void assertPresetInstallsAnOcean(final GameTestHelper helper) {
         final MinecraftServer server = helper.getLevel().getServer();
         final var feedback = new FloodedEndBehaviorAssertions.Feedback();
@@ -108,6 +110,17 @@ public final class FloodedEndAssertions {
                 helper.assertTrue(
                         feedback.contains("/datapack enable \"file/floodedend-preset\""),
                         "apply says how to enable a preset that /datapack disable switched off");
+                helper.assertTrue(
+                        !feedback.contains("[FloodedEnd] The preset is disabled"),
+                        "the warning belongs to the answer and does not name the mod again");
+                for (final String command : List.of("preset apply moored", "preset list")) {
+                    final var failures = new FloodedEndBehaviorAssertions.Feedback(false);
+                    FloodedEndBehaviorAssertions.command(source.withSource(failures), command);
+                    helper.assertTrue(
+                            failures.contains("/datapack enable")
+                                    && !failures.contains("Preset: installed"),
+                            command + " warns a player who has command feedback off");
+                }
                 FloodedEndBehaviorAssertions.command(source, "preset list");
                 helper.assertTrue(
                         feedback.contains("Preset: installed but disabled."),
@@ -148,6 +161,7 @@ public final class FloodedEndAssertions {
      * level. Both metadata shapes 26.2 builds wrote are covered: {@code pack_format} only (the
      * first 26.2 build) and with {@code min_format}/{@code max_format}.
      */
+    @ServerGameTest
     public static void assertStalePresetIsUpgradedBeforeLoading(final GameTestHelper helper) {
         final RegistryOps<JsonElement> ops =
                 RegistryOps.create(JsonOps.INSTANCE, helper.getLevel().registryAccess());

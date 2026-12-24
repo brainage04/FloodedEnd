@@ -166,16 +166,16 @@ public final class FloodedEndCommand {
     private static int listPresets(final CommandContext<CommandSourceStack> context) {
         final CommandSourceStack source = context.getSource();
         final ServerLevel end = end(context);
+        final MutableComponent answer = Component.empty();
         for (EndOceanPreset preset : EndOceanPreset.PRESETS) {
-            inform(
-                    source,
-                    Component.literal(
-                            "Preset "
-                                    + preset.id()
-                                    + ": sea level "
-                                    + preset.seaLevel()
-                                    + " – "
-                                    + preset.description()));
+            answer.append(
+                    "Preset "
+                            + preset.id()
+                            + ": sea level "
+                            + preset.seaLevel()
+                            + " – "
+                            + preset.description()
+                            + "\n");
         }
 
         final String state;
@@ -186,26 +186,26 @@ public final class FloodedEndCommand {
         } else {
             state = "installed";
         }
-        final MutableComponent answer = Component.literal("Preset: " + state + ".");
+        answer.append("Preset: " + state + ".");
         if (end != null) {
             answer.append(" The End: ").append(EndOcean.of(end).describe());
         }
-        inform(
-                source,
-                answer.append(" Presets apply to chunks generated after the next server start."));
+        answer.append(" Presets apply to chunks generated after the next server start.");
+        inform(source, answer);
         warnIfDisabled(source);
         return EndOceanPreset.PRESETS.size();
     }
 
+    /** A failure, which also reaches a player who has turned command feedback off. */
     private static void warnIfDisabled(final CommandSourceStack source) {
         if (EndOceanPreset.installed(source.getServer())
                 && EndOceanPreset.disabled(source.getServer())) {
-            fail(
-                    source,
-                    "The preset is disabled in this world and will not load. Run "
-                            + "/datapack enable \""
-                            + EndOceanPreset.PACK_ID
-                            + "\", then restart the server.");
+            source.sendFailure(
+                    Component.literal(
+                            "The preset is disabled in this world and will not load. Run "
+                                    + "/datapack enable \""
+                                    + EndOceanPreset.PACK_ID
+                                    + "\", then restart the server."));
         }
     }
 
