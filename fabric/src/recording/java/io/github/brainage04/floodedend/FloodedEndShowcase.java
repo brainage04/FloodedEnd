@@ -5,6 +5,8 @@ import io.github.brainage04.minecraftmodconventions.ClientGameTestPlayerActions;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -52,6 +54,9 @@ public final class FloodedEndShowcase {
 
     /** How far past the edge the walk ends, in the void or in the sea. */
     private static final int WALK_PAST_EDGE = 12;
+
+    private static final double FALL_STEP = 12.0D;
+    private static final double HORIZON = 100.0D;
 
     private static final int COMMAND_TICKS = 14;
 
@@ -289,8 +294,7 @@ public final class FloodedEndShowcase {
                                         "op " + player(s).getScoreboardName()));
 
         final Vec3 walkEnd =
-                shore.feet()
-                        .relative(shore.outward(), SHORE_LAND + shore.slope() + WALK_PAST_EDGE);
+                shore.feet().relative(shore.outward(), SHORE_LAND + shore.slope() + WALK_PAST_EDGE);
         arrive(
                 context,
                 server,
@@ -298,8 +302,7 @@ public final class FloodedEndShowcase {
                 shore.feet(),
                 shoreView(),
                 false,
-                walkEnd,
-                walkEnd.with(Direction.Axis.Y, FALLEN_Y));
+                fallFrom(walkEnd));
         String id = "floodedend.shore_dry";
         startStage(context, id, "The End without FloodedEnd", "Off the island is only the void");
         walkUntil(context, client -> client.player.getY() < FALLEN_Y);
@@ -307,7 +310,14 @@ public final class FloodedEndShowcase {
 
         final Vec3 surface =
                 walkEnd.with(Direction.Axis.Y, EndOceanPreset.MOORED.seaLevel() + 1.0D);
-        arrive(context, server, Level.END, shore.feet(), shoreView(), false, walkEnd, surface);
+        arrive(
+                context,
+                server,
+                Level.END,
+                shore.feet(),
+                shoreView(),
+                false,
+                List.of(walkEnd, surface));
         id = "floodedend.shore_flooded";
         startStage(context, id, "The End with FloodedEnd", "Off the same island is the sea");
         walkUntil(context, client -> client.player.isInWater());
@@ -327,19 +337,19 @@ public final class FloodedEndShowcase {
         context.getInput().releaseKey(options -> options.keyUp);
 
         final Vec3 viewpoint = cityView();
-        arrive(context, server, DRY_END, viewpoint, city.centre(), true);
+        arrive(context, server, DRY_END, viewpoint, city.centre(), true, List.of());
         id = "floodedend.ship_dry";
         glide(context, id, "An End ship without FloodedEnd", "It hangs in the sky by its city");
 
-        arrive(context, server, Level.END, viewpoint, city.centre(), true);
+        arrive(context, server, Level.END, viewpoint, city.centre(), true, List.of());
         id = "floodedend.ship_moored";
         glide(context, id, "The same ship with FloodedEnd", "It floats on the sea");
 
-        arrive(context, server, Level.END, ISLAND_VIEW, ISLAND_CENTRE, true);
+        arrive(context, server, Level.END, ISLAND_VIEW, ISLAND_CENTRE, true, List.of());
         id = "floodedend.main_island";
         glide(context, id, "The main island", "The ground, pillars and exit portal stay dry");
 
-        arrive(context, server, Level.END, shore.feet(), shoreView(), false);
+        arrive(context, server, Level.END, shore.feet(), shoreView(), false, List.of());
         final BlockPos sea = shore.sea();
         command(
                 context,
@@ -428,7 +438,7 @@ public final class FloodedEndShowcase {
             final Vec3 stand,
             final Vec3 view,
             final boolean flying,
-            final Vec3... pathEnds) {
+            final List<Vec3> path) {
         // A film may load terrain between two scenes only when it changes dimension (rule R13).
         if (context.computeOnClient(client -> client.level.dimension() == dimension)) {
             server.runOnServer(
@@ -449,11 +459,15 @@ public final class FloodedEndShowcase {
                     client -> client.level != null && client.level.dimension() == Level.OVERWORLD,
                     LOAD_TIMEOUT_TICKS);
         }
-        // A chunk is first drawn when the camera can see it, so it looks from the path's end too.
-        for (final Vec3 end : pathEnds) {
-            place(context, server, dimension, end, true);
-            ClientGameTestPlayerActions.lookAt(context, end.add(view).subtract(stand));
-            ClientGameTestWaits.waitForWholeView(context, IDLE_TICKS, LOAD_TIMEOUT_TICKS);
+        // A chunk is first drawn when the camera can see it, so it looks round along the path first.
+        for (final Vec3 point : path) {
+            place(context, server, dimension, point, true);
+            for (final Direction side : Direction.values()) {
+                if (side != Direction.UP) {
+                    ClientGameTestPlayerActions.lookAt(context, point.relative(side, HORIZON));
+                    ClientGameTestWaits.waitForWholeView(context, IDLE_TICKS, LOAD_TIMEOUT_TICKS);
+                }
+            }
         }
         place(context, server, dimension, stand, flying);
         ClientGameTestPlayerActions.lookAt(context, view);
@@ -466,6 +480,16 @@ public final class FloodedEndShowcase {
                 "the server to finish generating the view");
         ClientGameTestCommands.clearChat(context);
         context.waitTicks(2);
+    }
+
+    /** Points down the fall, from the height of the shore. */
+    private static List<Vec3> fallFrom(final Vec3 edge) {
+        final List<Vec3> points = new ArrayList<>();
+        for (double y = edge.y; y > FALLEN_Y; y -= FALL_STEP) {
+            points.add(edge.with(Direction.Axis.Y, y));
+        }
+        points.add(edge.with(Direction.Axis.Y, FALLEN_Y));
+        return points;
     }
 
     private static void place(
