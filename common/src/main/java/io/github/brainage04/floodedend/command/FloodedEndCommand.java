@@ -129,8 +129,8 @@ public final class FloodedEndCommand {
         source.sendSuccess(() -> chat(ChatFormatting.YELLOW, message), false);
     }
 
-    private static void succeed(final CommandSourceStack source, final Component message) {
-        source.sendSuccess(() -> chat(ChatFormatting.GREEN, message), true);
+    private static void succeed(final CommandSourceStack source, final String message) {
+        source.sendSuccess(() -> chat(ChatFormatting.GREEN, Component.literal(message)), true);
     }
 
     private static Component chat(final ChatFormatting colour, final Component message) {
@@ -191,22 +191,22 @@ public final class FloodedEndCommand {
             answer.append(" The End: ").append(EndOcean.of(end).describe());
         }
         answer.append(" Presets apply to chunks generated after the next server start.");
-        inform(source, answer.append(disabledWarning(source)));
+        inform(source, answer);
+        warnIfDisabled(source);
         return EndOceanPreset.PRESETS.size();
     }
 
-    /** A line for the end of an answer, empty while nothing is wrong. */
-    private static Component disabledWarning(final CommandSourceStack source) {
-        if (!EndOceanPreset.installed(source.getServer())
-                || !EndOceanPreset.disabled(source.getServer())) {
-            return Component.empty();
+    /** A failure, which also reaches a player who has turned command feedback off. */
+    private static void warnIfDisabled(final CommandSourceStack source) {
+        if (EndOceanPreset.installed(source.getServer())
+                && EndOceanPreset.disabled(source.getServer())) {
+            source.sendFailure(
+                    Component.literal(
+                            "The preset is disabled in this world and will not load. Run "
+                                    + "/datapack enable \""
+                                    + EndOceanPreset.PACK_ID
+                                    + "\", then restart the server."));
         }
-        return Component.literal(
-                        "\nThe preset is disabled in this world and will not load. Run "
-                                + "/datapack enable \""
-                                + EndOceanPreset.PACK_ID
-                                + "\", then restart the server.")
-                .withStyle(ChatFormatting.RED);
     }
 
     private static int applyPreset(final CommandContext<CommandSourceStack> context) {
@@ -227,13 +227,12 @@ public final class FloodedEndCommand {
 
         succeed(
                 source,
-                Component.literal(
-                                "Installed the "
-                                        + id
-                                        + " preset (sea level "
-                                        + preset.seaLevel()
-                                        + "). It applies to End chunks generated after the next server start.")
-                        .append(disabledWarning(source)));
+                "Installed the "
+                        + id
+                        + " preset (sea level "
+                        + preset.seaLevel()
+                        + "). It applies to End chunks generated after the next server start.");
+        warnIfDisabled(source);
         return 1;
     }
 
@@ -249,10 +248,9 @@ public final class FloodedEndCommand {
 
         succeed(
                 source,
-                Component.literal(
-                        "Cleared the preset. End chunks generated after the next server start get sea level "
-                                + EndOceanPreset.MOORED.seaLevel()
-                                + " again."));
+                "Cleared the preset. End chunks generated after the next server start get sea level "
+                        + EndOceanPreset.MOORED.seaLevel()
+                        + " again.");
         return 1;
     }
 
