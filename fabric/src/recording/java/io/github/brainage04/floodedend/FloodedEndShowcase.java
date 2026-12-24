@@ -92,6 +92,9 @@ public final class FloodedEndShowcase {
     /** Slow enough that no new chunks come into view during a stage. */
     private static final float GLIDE_SPEED = 0.01F;
 
+    /** A little more than the glide covers at that speed, its start included. */
+    private static final double GLIDE_BLOCKS = 6.0D;
+
     private static final long SETTLED_TICK_NANOS = 10_000_000L;
     private static final double VIEW_DISTANCE = 1.55D;
     private static final double VIEW_HEIGHT = 0.3D;
@@ -254,7 +257,9 @@ public final class FloodedEndShowcase {
                 }
             }
         }
-        check(best != null, "No island edge near " + origin + " drops into open water within one chunk");
+        check(
+                best != null,
+                "No island edge near " + origin + " drops into open water within one chunk");
         return best;
     }
 
@@ -319,14 +324,7 @@ public final class FloodedEndShowcase {
                                         "op " + player(s).getScoreboardName()));
 
         final Vec3 walkEnd = Vec3.atBottomCenterOf(shore.walkEnd());
-        arrive(
-                context,
-                server,
-                DRY_END,
-                shore.feet(),
-                shoreView(),
-                false,
-                fallFrom(walkEnd));
+        arrive(context, server, DRY_END, shore.feet(), shoreView(), false, fallFrom(walkEnd));
         String id = "floodedend.shore_dry";
         startStage(context, id, "The End without FloodedEnd", "Off the island is only the void");
         walkOffTheEdge(context, client -> client.player.getY() < FALLEN_Y);
@@ -441,9 +439,9 @@ public final class FloodedEndShowcase {
         context.waitFor(
                 client ->
                         client.player
-                                        .position()
-                                        .subtract(shore.feet())
-                                        .get(shore.outward().getAxis())
+                                                .position()
+                                                .subtract(shore.feet())
+                                                .get(shore.outward().getAxis())
                                         * shore.outward().getAxisDirection().getStep()
                                 >= letGo,
                 WALK_TIMEOUT_TICKS);
@@ -491,7 +489,8 @@ public final class FloodedEndShowcase {
                     client -> client.level != null && client.level.dimension() == Level.OVERWORLD,
                     LOAD_TIMEOUT_TICKS);
         }
-        // A chunk is first drawn when the camera can see it, so it looks round along the path first.
+        // A chunk is first drawn when the camera can see it, so it looks round along the path
+        // first.
         for (final Vec3 point : path) {
             place(context, server, dimension, point, true);
             for (final Direction side : Direction.values()) {
@@ -501,7 +500,8 @@ public final class FloodedEndShowcase {
                 }
             }
         }
-        place(context, server, dimension, stand, flying);
+        final Vec3 start = flying ? glideStart(stand, view) : stand;
+        place(context, server, dimension, start, flying);
         ClientGameTestPlayerActions.lookAt(context, view);
         ClientGameTestWaits.waitForWholeView(context, IDLE_TICKS, LOAD_TIMEOUT_TICKS);
         ClientGameTestWaits.waitForServer(
@@ -522,6 +522,22 @@ public final class FloodedEndShowcase {
         }
         points.add(edge.with(Direction.Axis.Y, FALLEN_Y));
         return points;
+    }
+
+    /** Beside {@code stand}, so that the glide stays in one chunk and no terrain loads in it. */
+    private static Vec3 glideStart(final Vec3 stand, final Vec3 view) {
+        final Vec3 way =
+                view.subtract(stand).multiply(1.0D, 0.0D, 1.0D).normalize().scale(GLIDE_BLOCKS);
+        return new Vec3(glideStart(stand.x, way.x), stand.y, glideStart(stand.z, way.z));
+    }
+
+    private static double glideStart(final double from, final double way) {
+        final double chunk =
+                SectionPos.sectionToBlockCoord(SectionPos.blockToSectionCoord(from));
+        return Math.clamp(
+                from,
+                chunk + Math.max(0.0D, -way) + 0.5D,
+                chunk + SectionPos.SECTION_SIZE - Math.max(0.0D, way) - 0.5D);
     }
 
     private static void place(
