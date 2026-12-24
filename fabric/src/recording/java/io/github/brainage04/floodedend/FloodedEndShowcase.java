@@ -49,6 +49,10 @@ public final class FloodedEndShowcase {
     private static final int RENDER_DISTANCE = 16;
     private static final int LOAD_TIMEOUT_TICKS = 6000;
     private static final int IDLE_TICKS = 5;
+
+    /** How far past the edge the walk ends, in the void or in the sea. */
+    private static final int WALK_PAST_EDGE = 12;
+
     private static final int COMMAND_TICKS = 14;
 
     private static final int CITY_SEARCHES = 16;
@@ -284,13 +288,26 @@ public final class FloodedEndShowcase {
                                         s.createCommandSourceStack().withSuppressedOutput(),
                                         "op " + player(s).getScoreboardName()));
 
-        arrive(context, server, DRY_END, shore.feet(), shoreView(), false);
+        final Vec3 walkEnd =
+                shore.feet()
+                        .relative(shore.outward(), SHORE_LAND + shore.slope() + WALK_PAST_EDGE);
+        arrive(
+                context,
+                server,
+                DRY_END,
+                shore.feet(),
+                shoreView(),
+                false,
+                walkEnd,
+                walkEnd.with(Direction.Axis.Y, FALLEN_Y));
         String id = "floodedend.shore_dry";
         startStage(context, id, "The End without FloodedEnd", "Off the island is only the void");
         walkUntil(context, client -> client.player.getY() < FALLEN_Y);
         ClientGameTestStages.endStage(context, id);
 
-        arrive(context, server, Level.END, shore.feet(), shoreView(), false);
+        final Vec3 surface =
+                walkEnd.with(Direction.Axis.Y, EndOceanPreset.MOORED.seaLevel() + 1.0D);
+        arrive(context, server, Level.END, shore.feet(), shoreView(), false, walkEnd, surface);
         id = "floodedend.shore_flooded";
         startStage(context, id, "The End with FloodedEnd", "Off the same island is the sea");
         walkUntil(context, client -> client.player.isInWater());
@@ -408,7 +425,8 @@ public final class FloodedEndShowcase {
             final ResourceKey<Level> dimension,
             final Vec3 stand,
             final Vec3 view,
-            final boolean flying) {
+            final boolean flying,
+            final Vec3... pathEnds) {
         // A film may load terrain between two scenes only when it changes dimension (rule R13).
         if (context.computeOnClient(client -> client.level.dimension() == dimension)) {
             server.runOnServer(
@@ -429,6 +447,31 @@ public final class FloodedEndShowcase {
                     client -> client.level != null && client.level.dimension() == Level.OVERWORLD,
                     LOAD_TIMEOUT_TICKS);
         }
+        // A chunk is first drawn when the camera can see it, so it looks from the path's end too.
+        for (final Vec3 end : pathEnds) {
+            place(context, server, dimension, end, true);
+            ClientGameTestPlayerActions.lookAt(context, end.add(view).subtract(stand));
+            ClientGameTestWaits.waitForWholeView(context, IDLE_TICKS, LOAD_TIMEOUT_TICKS);
+        }
+        place(context, server, dimension, stand, flying);
+        ClientGameTestPlayerActions.lookAt(context, view);
+        ClientGameTestWaits.waitForWholeView(context, IDLE_TICKS, LOAD_TIMEOUT_TICKS);
+        ClientGameTestWaits.waitForServer(
+                context,
+                server,
+                s -> s.getAverageTickTimeNanos() < SETTLED_TICK_NANOS,
+                LOAD_TIMEOUT_TICKS,
+                "the server to finish generating the view");
+        ClientGameTestCommands.clearChat(context);
+        context.waitTicks(2);
+    }
+
+    private static void place(
+            final ClientGameTestContext context,
+            final TestDedicatedServerContext server,
+            final ResourceKey<Level> dimension,
+            final Vec3 stand,
+            final boolean flying) {
         server.runOnServer(
                 s -> {
                     final ServerPlayer player = player(s);
@@ -449,16 +492,6 @@ public final class FloodedEndShowcase {
                                 && client.gui.screen() == null
                                 && client.player.position().distanceTo(stand) < 0.5D,
                 LOAD_TIMEOUT_TICKS);
-        ClientGameTestPlayerActions.lookAt(context, view);
-        ClientGameTestWaits.waitForWholeView(context, IDLE_TICKS, LOAD_TIMEOUT_TICKS);
-        ClientGameTestWaits.waitForServer(
-                context,
-                server,
-                s -> s.getAverageTickTimeNanos() < SETTLED_TICK_NANOS,
-                LOAD_TIMEOUT_TICKS,
-                "the server to finish generating the view");
-        ClientGameTestCommands.clearChat(context);
-        context.waitTicks(2);
     }
 
     private static void startStage(
