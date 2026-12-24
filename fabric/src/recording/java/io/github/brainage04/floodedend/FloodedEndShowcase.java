@@ -17,6 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -52,8 +53,10 @@ public final class FloodedEndShowcase {
     private static final int LOAD_TIMEOUT_TICKS = 6000;
     private static final int IDLE_TICKS = 5;
 
-    /** How far past the edge the walk ends, in the void or in the sea. */
-    private static final int WALK_PAST_EDGE = 12;
+    /** The player lets go half a block past the edge and drifts about two blocks further. */
+    private static final int WALK_PAST_EDGE = 3;
+
+    private static final double LET_GO_PAST_EDGE = 0.5D;
 
     private static final double FALL_STEP = 12.0D;
     private static final double HORIZON = 100.0D;
@@ -65,13 +68,16 @@ public final class FloodedEndShowcase {
     private static final int CITY_SEARCH_RADIUS = 60;
 
     private static final int SHORE_REACH = 200;
-    private static final int SHORE_LINES = 12;
-    private static final int SHORE_LINE_STEP = 12;
+    private static final int SHORE_LINES = 48;
+    private static final int SHORE_LINE_STEP = 4;
 
     /** Blocks of solid shore the player walks over before the edge. */
     private static final int SHORE_LAND = 3;
 
-    private static final int SHORE_MAX_SLOPE = 16;
+    /** The whole walk fits into one chunk: a step into the next one loads new terrain far away. */
+    private static final int SHORE_MAX_SLOPE =
+            SectionPos.SECTION_SIZE - 1 - SHORE_LAND - WALK_PAST_EDGE;
+
     private static final int SHORE_OPEN = 24;
 
     private static final int WALK_TIMEOUT_TICKS = 200;
@@ -116,8 +122,24 @@ public final class FloodedEndShowcase {
             return Vec3.atBottomCenterOf(this.stand);
         }
 
+        /** The first column without land under it, counted from the stand. */
+        int edge() {
+            return SHORE_LAND + this.slope;
+        }
+
+        BlockPos walkEnd() {
+            return this.stand.relative(this.outward, this.edge() + WALK_PAST_EDGE);
+        }
+
+        boolean isInOneChunk() {
+            return SectionPos.blockToSectionCoord(this.stand.getX())
+                            == SectionPos.blockToSectionCoord(this.walkEnd().getX())
+                    && SectionPos.blockToSectionCoord(this.stand.getZ())
+                            == SectionPos.blockToSectionCoord(this.walkEnd().getZ());
+        }
+
         BlockPos sea() {
-            return this.stand.relative(this.outward, SHORE_LAND + this.slope + SHORE_OPEN / 2);
+            return this.stand.relative(this.outward, this.edge() + SHORE_OPEN / 2);
         }
     }
 
@@ -217,19 +239,22 @@ public final class FloodedEndShowcase {
                     final BlockPos edge = from.relative(outward, distance);
                     final int most = best == null ? SHORE_MAX_SLOPE : best.slope() - 1;
                     final int slope = slope(dry, edge, outward, true);
-                    if (slope <= most
-                            && slope(dry, edge, outward, false) <= most
-                            && slope(wet, edge, outward, false) <= most) {
-                        best =
-                                new Shore(
-                                        edge.atY(height(dry, edge, false)),
-                                        outward,
-                                        slope(dry, edge, outward, false));
+                    if (slope > most) {
+                        continue;
+                    }
+                    final int built = slope(dry, edge, outward, false);
+                    if (built > most || slope(wet, edge, outward, false) > most) {
+                        continue;
+                    }
+                    final Shore found =
+                            new Shore(edge.atY(height(dry, edge, false)), outward, built);
+                    if (found.isInOneChunk()) {
+                        best = found;
                     }
                 }
             }
         }
-        check(best != null, "No island edge near " + origin + " drops into open water");
+        check(best != null, "No island edge near " + origin + " drops into open water within one chunk");
         return best;
     }
 
@@ -293,8 +318,7 @@ public final class FloodedEndShowcase {
                                         s.createCommandSourceStack().withSuppressedOutput(),
                                         "op " + player(s).getScoreboardName()));
 
-        final Vec3 walkEnd =
-                shore.feet().relative(shore.outward(), SHORE_LAND + shore.slope() + WALK_PAST_EDGE);
+        final Vec3 walkEnd = Vec3.atBottomCenterOf(shore.walkEnd());
         arrive(
                 context,
                 server,
@@ -305,7 +329,7 @@ public final class FloodedEndShowcase {
                 fallFrom(walkEnd));
         String id = "floodedend.shore_dry";
         startStage(context, id, "The End without FloodedEnd", "Off the island is only the void");
-        walkUntil(context, client -> client.player.getY() < FALLEN_Y);
+        walkOffTheEdge(context, client -> client.player.getY() < FALLEN_Y);
         ClientGameTestStages.endStage(context, id);
 
         final Vec3 surface =
@@ -320,8 +344,7 @@ public final class FloodedEndShowcase {
                 List.of(walkEnd, surface));
         id = "floodedend.shore_flooded";
         startStage(context, id, "The End with FloodedEnd", "Off the same island is the sea");
-        walkUntil(context, client -> client.player.isInWater());
-        context.getInput().holdKey(options -> options.keyUp);
+        walkOffTheEdge(context, client -> client.player.isInWater());
         context.getInput().holdKey(options -> options.keyJump);
         context.waitTicks(SWIM_TICKS);
         server.runOnServer(
@@ -334,7 +357,6 @@ public final class FloodedEndShowcase {
                                 "The player must swim in the sea"));
         ClientGameTestStages.endStage(context, id);
         context.getInput().releaseKey(options -> options.keyJump);
-        context.getInput().releaseKey(options -> options.keyUp);
 
         final Vec3 viewpoint = cityView();
         arrive(context, server, DRY_END, viewpoint, city.centre(), true, List.of());
@@ -412,11 +434,21 @@ public final class FloodedEndShowcase {
         ClientGameTestStages.endStage(context, id);
     }
 
-    private static void walkUntil(
+    private static void walkOffTheEdge(
             final ClientGameTestContext context, final Predicate<Minecraft> arrived) {
+        final double letGo = shore.edge() + LET_GO_PAST_EDGE;
         context.getInput().holdKey(options -> options.keyUp);
-        context.waitFor(arrived::test, WALK_TIMEOUT_TICKS);
+        context.waitFor(
+                client ->
+                        client.player
+                                        .position()
+                                        .subtract(shore.feet())
+                                        .get(shore.outward().getAxis())
+                                        * shore.outward().getAxisDirection().getStep()
+                                >= letGo,
+                WALK_TIMEOUT_TICKS);
         context.getInput().releaseKey(options -> options.keyUp);
+        context.waitFor(arrived::test, WALK_TIMEOUT_TICKS);
     }
 
     private static Vec3 shoreView() {
