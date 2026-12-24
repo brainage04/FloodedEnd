@@ -371,7 +371,9 @@ public final class FloodedEndShowcase {
                 "Cleared the preset");
     }
 
-    /** Flies towards the view, already moving when the stage starts and still moving when it ends. */
+    /**
+     * Flies towards the view, already moving when the stage starts and still moving when it ends.
+     */
     private static void glide(
             final ClientGameTestContext context,
             final String id,
