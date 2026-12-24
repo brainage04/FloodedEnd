@@ -461,6 +461,7 @@ public final class FloodedEndBehaviorAssertions {
                 new NoiseBasedChunkGenerator(
                         flooded.getBiomeSource(), Holder.direct(drySettings(end)));
         int ships = 0;
+        int moored = 0;
         for (int seed = 0; seed < 16; seed++) {
             final var expected =
                     vanilla.findGenerationPoint(cityContext(end, dry, seed))
@@ -498,6 +499,9 @@ public final class FloodedEndBehaviorAssertions {
                         == end.getStructureTemplateManager()
                                 .getOrCreate(Identifier.withDefaultNamespace("end_city/ship"))) {
                     ships++;
+                    if (piece.getBoundingBox().minY() == EndOceanPreset.MOORED.seaLevel() - 4) {
+                        moored++;
+                    }
                 } else {
                     helper.assertValueEqual(
                             piece.getBoundingBox().toString(),
@@ -507,6 +511,7 @@ public final class FloodedEndBehaviorAssertions {
             }
         }
         helper.assertTrue(ships > 0, "the deterministic city samples include ships");
+        helper.assertTrue(moored > 0, "a generated city lowers its ship onto the water");
         helper.succeed();
     }
 
