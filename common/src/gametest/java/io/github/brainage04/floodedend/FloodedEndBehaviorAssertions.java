@@ -9,7 +9,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
@@ -262,9 +261,7 @@ public final class FloodedEndBehaviorAssertions {
                                 city.step(),
                                 city.terrainAdaptation()));
         final var flooded = (NoiseBasedChunkGenerator) end.getChunkSource().getGenerator();
-        final var dry =
-                new NoiseBasedChunkGenerator(
-                        flooded.getBiomeSource(), Holder.direct(drySettings(end)));
+        final var dry = EndPacks.generator(end, drySettings(end));
         int ships = 0;
         for (int seed = 0; seed < 16; seed++) {
             final var expected =

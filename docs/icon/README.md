@@ -96,7 +96,7 @@ point them at whatever directory you use for `CAP`.
 
    ```
    systemd-run --user --scope -p CPUQuota=200% -p CPUWeight=20 ./gradlew :fabric:runServer
-   # console: forceload add ... (each city centre, then its
+   # console: forceload add ... (each city center, then its
    #          quadrants) ; forceload add -120 -120 120 120 ; save-all flush ; stop
    ```
 
