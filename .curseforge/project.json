@@ -1,0 +1,34 @@
+{
+  "gallery": [
+    {
+      "path": "gallery/01-main-island-vanilla.jpg",
+      "title": "The main island in vanilla",
+      "description": "The main island in vanilla"
+    },
+    {
+      "path": "gallery/02-main-island-flooded.jpg",
+      "title": "The main island in the sea",
+      "description": "The main island in the sea"
+    },
+    {
+      "path": "gallery/03-main-island-drowned.jpg",
+      "title": "The main island with Drowned End",
+      "description": "The main island with Drowned End"
+    },
+    {
+      "path": "gallery/04-end-city-vanilla.jpg",
+      "title": "An End city in vanilla",
+      "description": "An End city in vanilla"
+    },
+    {
+      "path": "gallery/05-end-city-flooded.jpg",
+      "title": "An End city with its ship on the water",
+      "description": "An End city with its ship on the water"
+    },
+    {
+      "path": "gallery/06-end-city-drowned.jpg",
+      "title": "An End city with Drowned End",
+      "description": "An End city with Drowned End"
+    }
+  ]
+}
