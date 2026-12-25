@@ -50,7 +50,10 @@ public final class FloodedEndAssertions {
     public static void assertGeneratedChunksHoldTheSea(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         final int surfaceY = EndOcean.of(end.getChunkSource().getGenerator()).waterSurfaceY();
-        for (int y = 0; y <= surfaceY; y++) {
+        helper.assertTrue(
+                surfaceY == SHIPPED_SURFACE_Y || surfaceY == DROWNED_SURFACE_Y,
+                "the live End has one of the mod's two seas, not a surface at y=" + surfaceY);
+        for (int y = end.getMinY(); y <= surfaceY; y++) {
             helper.assertTrue(
                     end.getBlockState(new BlockPos(VOID_BLOCK, y, VOID_BLOCK)).is(Blocks.WATER),
                     "water at y=" + y + " of " + surfaceY);
@@ -78,7 +81,7 @@ public final class FloodedEndAssertions {
                                 end.registryAccess().lookupOrThrow(Registries.NOISE),
                                 end.getSeed(),
                                 settings));
-        for (int y = 0; y <= surfaceY; y++) {
+        for (int y = end.getMinY(); y <= surfaceY; y++) {
             helper.assertTrue(
                     column.getBlock(y).is(Blocks.WATER), "water at y=" + y + " of " + surfaceY);
         }

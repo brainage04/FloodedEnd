@@ -90,13 +90,13 @@ point them at whatever directory you use for `CAP`.
    JAVA_HOME=<openjdk-25.0.4.1> ./gradlew build
    ```
 
-2. Generate the world `FloodProbe` with a dedicated server and the preset's
+2. Generate the world `FloodProbe` with a dedicated server and this
    forceload procedure, then stop it (full command list in
    `provenance/reproduce.json`, step 2):
 
    ```
    systemd-run --user --scope -p CPUQuota=200% -p CPUWeight=20 ./gradlew :fabric:runServer
-   # console: floodedend status ; forceload add ... (each city centre, then its
+   # console: forceload add ... (each city centre, then its
    #          quadrants) ; forceload add -120 -120 120 120 ; save-all flush ; stop
    ```
 

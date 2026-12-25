@@ -32,15 +32,18 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
-/** Takes the store pictures: the main island and an End city, dry and with each preset. */
+/**
+ * Takes the store pictures: the main island and an End city, without the mod, with its sea and with
+ * Drowned End.
+ */
 @SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
 public final class FloodedEndGallery implements FabricClientGameTest {
     /** The same End without the mod, with its sea, and with the sea of its drowned pack. */
     private static final List<End> ENDS =
             List.of(
-                    new End("vanilla", dimension("dry_end"), Integer.MAX_VALUE),
-                    new End("flooded", Level.END, 58),
-                    new End("drowned", dimension("drowned_end"), 72));
+                    new End("vanilla", dimension("dry_end"), false),
+                    new End("flooded", Level.END, true),
+                    new End("drowned", dimension("drowned_end"), true));
 
     private static final GalleryView START = new GalleryView(104.5D, 93.0D, 0.5D, 0.0F, 0.0F);
     private static final GalleryView MAIN_ISLAND =
@@ -66,8 +69,7 @@ public final class FloodedEndGallery implements FabricClientGameTest {
 
     private NaturalGallery gallery;
 
-    /** Its ship lies on the sea when it is lower than {@code shipBelow}. */
-    private record End(String name, ResourceKey<Level> dimension, int shipBelow) {}
+    private record End(String name, ResourceKey<Level> dimension, boolean flooded) {}
 
     private record Ship(AABB hull, Vec3 city) {}
 
@@ -188,8 +190,9 @@ public final class FloodedEndGallery implements FabricClientGameTest {
     private static List<Ship> shipsAt(final MinecraftServer server, final ChunkPos chunk) {
         final List<Ship> found = new ArrayList<>();
         for (final End end : ENDS) {
-            final Ship ship = shipAt(server.getLevel(end.dimension()), chunk);
-            if (ship == null || ship.hull().minY >= end.shipBelow()) {
+            final ServerLevel level = server.getLevel(end.dimension());
+            final Ship ship = shipAt(level, chunk);
+            if (ship == null || end.flooded() && ship.hull().minY >= level.getSeaLevel()) {
                 break;
             }
             found.add(ship);

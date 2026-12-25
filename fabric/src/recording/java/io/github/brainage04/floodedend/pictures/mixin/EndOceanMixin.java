@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// A world has one preset, and the pictures show both side by side in one world. The drowned End is
-// a dimension of its own there, whose settings differ from the preset's in their name only.
+// A world has one sea, and the pictures show both side by side in one world. The drowned End is a
+// dimension of its own there, whose settings differ from the drowned pack's in their name only.
 @Mixin(EndOcean.class)
 abstract class EndOceanMixin {
     @Unique
