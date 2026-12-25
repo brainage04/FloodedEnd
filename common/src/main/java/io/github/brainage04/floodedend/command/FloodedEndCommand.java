@@ -17,7 +17,9 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -126,7 +128,7 @@ public final class FloodedEndCommand {
     }
 
     private static void inform(final CommandSourceStack source, final Component message) {
-        source.sendSuccess(() -> chat(ChatFormatting.YELLOW, message), false);
+        source.sendSuccess(() -> chat(ChatFormatting.WHITE, message), false);
     }
 
     private static void succeed(final CommandSourceStack source, final String message) {
@@ -159,23 +161,26 @@ public final class FloodedEndCommand {
         if (!ocean.flooded()) {
             return fail(source, "The End is dry: its ocean is not active.");
         }
-        inform(source, Component.literal("The End: ").append(ocean.describe()));
+        inform(source, ocean.describe());
         return 1;
     }
 
     private static int listPresets(final CommandContext<CommandSourceStack> context) {
         final CommandSourceStack source = context.getSource();
         final ServerLevel end = end(context);
-        final MutableComponent answer = Component.empty();
+        final MutableComponent answer =
+                Component.empty()
+                        .append(Component.literal("Presets:").withStyle(ChatFormatting.GRAY));
         for (EndOceanPreset preset : EndOceanPreset.PRESETS) {
-            answer.append(
-                    "Preset "
-                            + preset.id()
-                            + ": sea level "
-                            + preset.seaLevel()
-                            + " – "
-                            + preset.description()
-                            + "\n");
+            answer.append(Component.literal("\n- ").withStyle(ChatFormatting.GRAY))
+                    .append(
+                            preset.displayName()
+                                    + " (sea level "
+                                    + preset.seaLevel()
+                                    + "): "
+                                    + preset.description()
+                                    + " ")
+                    .append(applyLink(preset));
         }
 
         final String state;
@@ -186,14 +191,27 @@ public final class FloodedEndCommand {
         } else {
             state = "installed";
         }
-        answer.append("Preset: " + state + ".");
+        answer.append("\n").append(EndOcean.row("Preset", Component.literal(state)));
         if (end != null) {
-            answer.append(" The End: ").append(EndOcean.of(end).describe());
+            answer.append("\n").append(EndOcean.of(end).describe());
         }
-        answer.append(" Presets apply to chunks generated after the next server start.");
+        answer.append("\nPresets apply to chunks generated after the next server start.");
         inform(source, answer);
         warnIfDisabled(source);
         return EndOceanPreset.PRESETS.size();
+    }
+
+    /** Puts the command in the chat box, since it writes into the world. */
+    private static Component applyLink(final EndOceanPreset preset) {
+        final String command = "/" + COMMAND_NAME + " preset apply " + preset.id();
+        return Component.literal("[Apply]")
+                .withStyle(
+                        style ->
+                                style.withColor(ChatFormatting.AQUA)
+                                        .withClickEvent(new ClickEvent.SuggestCommand(command))
+                                        .withHoverEvent(
+                                                new HoverEvent.ShowText(
+                                                        Component.literal(command))));
     }
 
     /** A failure, which also reaches a player who has turned command feedback off. */
@@ -222,13 +240,18 @@ public final class FloodedEndCommand {
         try {
             preset.install(source.getServer());
         } catch (IOException error) {
-            return fail(source, "Could not install the " + id + " preset: " + error.getMessage());
+            return fail(
+                    source,
+                    "Could not install the "
+                            + preset.displayName()
+                            + " preset: "
+                            + error.getMessage());
         }
 
         succeed(
                 source,
                 "Installed the "
-                        + id
+                        + preset.displayName()
                         + " preset (sea level "
                         + preset.seaLevel()
                         + "). It applies to End chunks generated after the next server start.");

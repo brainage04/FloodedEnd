@@ -1,6 +1,7 @@
 package io.github.brainage04.floodedend;
 
 import java.util.OptionalInt;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -55,9 +56,24 @@ public record EndOcean(int seaLevel, BlockState fluid, boolean aquifersEnabled) 
     }
 
     public Component describe() {
-        return Component.literal("sea level " + this.seaLevel + ", filled with ")
-                .append(this.fluid.getBlock().getName())
-                .append(", aquifers " + (this.aquifersEnabled ? "on" : "off") + ".");
+        return Component.empty()
+                .append(row("Sea Level", Component.literal(Integer.toString(this.seaLevel))))
+                .append("   ")
+                .append(row("Fluid", this.fluid.getBlock().getName()))
+                .append("   ")
+                .append(
+                        row(
+                                "Aquifers",
+                                this.aquifersEnabled
+                                        ? Component.literal("On").withStyle(ChatFormatting.GREEN)
+                                        : Component.literal("Off").withStyle(ChatFormatting.RED)));
+    }
+
+    /** A grey name with its value, which is white unless it has a colour of its own. */
+    public static MutableComponent row(final String name, final Component value) {
+        return Component.empty()
+                .append(Component.literal(name + ": ").withStyle(ChatFormatting.GRAY))
+                .append(Component.empty().append(value).withStyle(ChatFormatting.WHITE));
     }
 
     public static Column probe(final ServerLevel level, final int x, final int z) {
@@ -102,26 +118,28 @@ public record EndOcean(int seaLevel, BlockState fluid, boolean aquifersEnabled) 
         }
 
         public Component describe() {
-            final MutableComponent text = Component.literal(this.x + ", " + this.z + ": ");
-            if (this.isFlooded()) {
-                text.append(
-                                this.waterBlocks
-                                        + (this.waterBlocks == 1 ? " block of " : " blocks of "))
-                        .append(Blocks.WATER.getName())
-                        .append(
-                                " from y="
-                                        + this.deepestWaterY.getAsInt()
-                                        + " to y="
-                                        + this.waterSurfaceY.getAsInt());
-            } else {
-                text.append("no water");
-            }
-            if (this.landY.isEmpty()) {
-                return text.append(", no ground.");
-            }
-            return text.append(", top of the ground: ")
-                    .append(this.land.getBlock().getName())
-                    .append(" at y=" + this.landY.getAsInt() + ".");
+            final MutableComponent water =
+                    this.isFlooded()
+                            ? Component.literal(
+                                    this.waterBlocks
+                                            + (this.waterBlocks == 1 ? " block" : " blocks")
+                                            + " from y="
+                                            + this.deepestWaterY.getAsInt()
+                                            + " to y="
+                                            + this.waterSurfaceY.getAsInt())
+                            : Component.literal("none");
+            final MutableComponent ground =
+                    this.landY.isPresent()
+                            ? this.land
+                                    .getBlock()
+                                    .getName()
+                                    .append(" at y=" + this.landY.getAsInt())
+                            : Component.literal("none");
+            return row("Position", Component.literal(this.x + ", " + this.z))
+                    .append("\n")
+                    .append(row("Water", water))
+                    .append("\n")
+                    .append(row("Top of the Ground", ground));
         }
     }
 }

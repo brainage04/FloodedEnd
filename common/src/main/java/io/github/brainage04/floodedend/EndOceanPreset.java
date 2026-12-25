@@ -30,12 +30,12 @@ public record EndOceanPreset(String id, int seaLevel, String description) {
             new EndOceanPreset(
                     "moored",
                     58,
-                    "the main island, exit portal and pillars stay dry; the arrival platform is under water.");
+                    "the main island, exit portal and pillars stay dry, the arrival platform is under water");
     public static final EndOceanPreset DROWNED =
             new EndOceanPreset(
                     "drowned",
                     72,
-                    "the main island and the ground of every End city are under water; the exit portal floats.");
+                    "the main island and the ground of every End city are under water, the exit portal floats");
     public static final List<EndOceanPreset> PRESETS = List.of(MOORED, DROWNED);
 
     public static final String DIRECTORY = "floodedend-preset";
@@ -48,6 +48,10 @@ public record EndOceanPreset(String id, int seaLevel, String description) {
 
     private static final String OCEAN_PATH = "data/minecraft/worldgen/noise_settings/end.json";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+    public String displayName() {
+        return Character.toUpperCase(this.id.charAt(0)) + this.id.substring(1);
+    }
 
     public static Optional<EndOceanPreset> byId(final String id) {
         return PRESETS.stream().filter(preset -> preset.id().equals(id)).findFirst();

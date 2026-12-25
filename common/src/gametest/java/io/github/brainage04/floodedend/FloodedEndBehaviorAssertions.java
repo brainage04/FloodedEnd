@@ -79,8 +79,7 @@ public final class FloodedEndBehaviorAssertions {
         try {
             helper.assertValueEqual(command(source, "status"), 1, "the live End ocean is active");
             helper.assertTrue(
-                    feedback.contains(
-                            "[FloodedEnd] The End: sea level 58, filled with Water, aquifers off."),
+                    feedback.contains("[FloodedEnd] Sea Level: 58   Fluid: Water   Aquifers: Off"),
                     "status reads the live generator");
             helper.assertValueEqual(
                     EndOceanPreset.MOORED.seaLevel(),
@@ -103,7 +102,8 @@ public final class FloodedEndBehaviorAssertions {
             helper.assertValueEqual(
                     feedback.messages.size() - before, 1, "one answer names the mod once");
             helper.assertTrue(
-                    feedback.contains("moored") && feedback.contains("drowned"),
+                    feedback.contains("- Moored (sea level 58)")
+                            && feedback.contains("- Drowned (sea level 72)"),
                     "list names both presets");
             helper.assertValueEqual(
                     command(source, "preset apply unknown"), 0, "unknown presets fail");
@@ -156,14 +156,16 @@ public final class FloodedEndBehaviorAssertions {
                     command(source, "probe 512 512"), 1, "explicit probe coordinates work");
             helper.assertTrue(
                     feedback.contains(
-                            "[FloodedEnd] 512, 512: 58 blocks of Water from y=0 to y=57, no ground."),
+                            "[FloodedEnd] Position: 512, 512\nWater: 58 blocks from y=0 to y=57\n"
+                                    + "Top of the Ground: none"),
                     "probe describes real blocks");
             helper.assertValueEqual(
                     command(elsewhere, "probe"),
                     0,
                     "without coordinates, probe reads the source's own dimension");
             helper.assertTrue(
-                    feedback.contains("] " + here.getX() + ", " + here.getZ() + ": no water"),
+                    feedback.contains(
+                            "] Position: " + here.getX() + ", " + here.getZ() + "\nWater: none"),
                     "probe says which column it read");
             helper.assertValueEqual(
                     command(elsewhere, "probe 512 512 minecraft:the_end"),
@@ -263,12 +265,15 @@ public final class FloodedEndBehaviorAssertions {
             }
             final String airOnly =
                     EndOcean.probe(level, origin.getX(), origin.getZ()).describe().getString();
-            final String column = origin.getX() + ", " + origin.getZ() + ": ";
+            final String column = "Position: " + origin.getX() + ", " + origin.getZ() + "\n";
             helper.assertValueEqual(
                     List.of(waterOnly, airOnly),
                     List.of(
-                            column + "3 blocks of Water from y=-1 to y=" + top + ", no ground.",
-                            column + "no water, no ground."),
+                            column
+                                    + "Water: 3 blocks from y=-1 to y="
+                                    + top
+                                    + "\nTop of the Ground: none",
+                            column + "Water: none\nTop of the Ground: none"),
                     "the probe of water at y=-1, y=0 and the top build layer, then of air only");
             level.setBlock(origin, Blocks.END_STONE.defaultBlockState(), 2);
             final EndOcean.Column dry = EndOcean.probe(level, origin.getX(), origin.getZ());
@@ -276,7 +281,7 @@ public final class FloodedEndBehaviorAssertions {
                     !dry.isFlooded()
                             && dry.describe()
                                     .getString()
-                                    .contains(": no water, top of the ground: End Stone at y="),
+                                    .contains("Water: none\nTop of the Ground: End Stone at y="),
                     "dry columns report no water");
             level.setBlock(origin.above(), Blocks.WATER.defaultBlockState(), 2);
             level.setBlock(origin.above(3), Blocks.WATER.defaultBlockState(), 2);

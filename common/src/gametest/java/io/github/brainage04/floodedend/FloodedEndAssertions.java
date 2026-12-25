@@ -83,7 +83,7 @@ public final class FloodedEndAssertions {
                     "list works before restart");
             helper.assertTrue(
                     feedback.contains(
-                                    "Preset: installed. The End: sea level 58, filled with Water, aquifers off.")
+                                    "Preset: installed\nSea Level: 58   Fluid: Water   Aquifers: Off\n")
                             && !feedback.contains("y="),
                     "list distinguishes files on disk from live generation");
             helper.assertTrue(
@@ -123,7 +123,7 @@ public final class FloodedEndAssertions {
                 }
                 FloodedEndBehaviorAssertions.command(source, "preset list");
                 helper.assertTrue(
-                        feedback.contains("Preset: installed but disabled."),
+                        feedback.contains("Preset: installed but disabled\n"),
                         "list reports a disabled preset");
             } finally {
                 worldData.setDataConfiguration(original);
