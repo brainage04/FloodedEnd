@@ -456,8 +456,9 @@ public final class FloodedEndShowcase {
         context.waitFor(arrived::test, WALK_TIMEOUT_TICKS);
     }
 
+    /** Almost level, so that the next island stays in the picture through the fall. */
     private static Vec3 shoreView() {
-        return Vec3.atCenterOf(shore.sea()).with(Direction.Axis.Y, shore.stand().getY() - 6.0D);
+        return Vec3.atCenterOf(shore.sea()).with(Direction.Axis.Y, shore.stand().getY());
     }
 
     /** Beside the city, far enough away that it and both places of its ship fit in the frame. */
