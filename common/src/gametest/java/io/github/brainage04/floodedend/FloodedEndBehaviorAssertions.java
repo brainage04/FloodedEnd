@@ -184,7 +184,9 @@ public final class FloodedEndBehaviorAssertions {
         EndShipMooring.moor(
                 context,
                 List.<StructurePiece>of(aboveBuildHeight),
-                new EndOcean(250, Blocks.WATER.defaultBlockState()));
+                EndOcean.of(
+                        EndPacks.generator(
+                                end, EndPacks.withSeaLevel(EndPacks.shipped(end), 250))));
         helper.assertValueEqual(
                 aboveBuildHeight.templatePosition(),
                 skyPosition,

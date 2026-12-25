@@ -66,6 +66,23 @@ final class EndPacks {
         return settings(end, packs);
     }
 
+    @SuppressWarnings("deprecation") // the copy keeps every other setting
+    static NoiseGeneratorSettings withSeaLevel(
+            final NoiseGeneratorSettings settings, final int seaLevel) {
+        return new NoiseGeneratorSettings(
+                settings.noiseSettings(),
+                settings.defaultBlock(),
+                settings.defaultFluid(),
+                settings.noiseRouter(),
+                settings.materialRule(),
+                settings.spawnTarget(),
+                seaLevel,
+                settings.disableMobGeneration(),
+                settings.aquifers(),
+                settings.useLegacyRandomSource(),
+                settings.debugFunctions());
+    }
+
     static NoiseBasedChunkGenerator generator(
             final ServerLevel end, final NoiseGeneratorSettings settings) {
         return new NoiseBasedChunkGenerator(
