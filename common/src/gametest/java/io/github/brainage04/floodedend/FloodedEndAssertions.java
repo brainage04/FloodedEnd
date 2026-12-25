@@ -40,7 +40,7 @@ public final class FloodedEndAssertions {
                     RegistryOps.create(JsonOps.INSTANCE, helper.getLevel().registryAccess());
             for (EndOceanPreset preset : EndOceanPreset.PRESETS) {
                 helper.assertValueEqual(
-                        FloodedEndBehaviorAssertions.command(source, "preset apply " + preset.id()),
+                        FloodedEndBehaviorAssertions.command(source, "preset apply " + preset.displayName()),
                         1,
                         "the preset command installs " + preset.id());
                 final var location =

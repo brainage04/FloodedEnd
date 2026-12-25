@@ -54,7 +54,7 @@ public record EndOceanPreset(String id, int seaLevel, String description) {
     }
 
     public static Optional<EndOceanPreset> byId(final String id) {
-        return PRESETS.stream().filter(preset -> preset.id().equals(id)).findFirst();
+        return PRESETS.stream().filter(preset -> preset.id().equalsIgnoreCase(id)).findFirst();
     }
 
     public static Path directory(final MinecraftServer server) {
