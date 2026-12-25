@@ -91,7 +91,7 @@ public final class FloodedEndAssertions {
                             "It applies to End chunks generated after the next server start."),
                     "apply explains when world generation changes");
             helper.assertTrue(
-                    !feedback.contains("installed but disabled")
+                    !feedback.contains("installed but turned off")
                             && !feedback.contains("/datapack enable"),
                     "an enabled preset is not reported disabled");
             final WorldData worldData = server.getWorldData();
@@ -123,7 +123,7 @@ public final class FloodedEndAssertions {
                 }
                 FloodedEndBehaviorAssertions.command(source, "preset list");
                 helper.assertTrue(
-                        feedback.contains("Preset: installed but disabled\n"),
+                        feedback.contains("Preset: installed but turned off\n"),
                         "list reports a disabled preset");
             } finally {
                 worldData.setDataConfiguration(original);

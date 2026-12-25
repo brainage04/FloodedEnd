@@ -187,7 +187,7 @@ public final class FloodedEndCommand {
         if (!EndOceanPreset.installed(source.getServer())) {
             state = "not installed";
         } else if (EndOceanPreset.disabled(source.getServer())) {
-            state = "installed but disabled";
+            state = "installed but turned off";
         } else {
             state = "installed";
         }
