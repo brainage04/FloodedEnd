@@ -47,7 +47,7 @@ final class EndPacks {
 
     static Pack drownedPack(final PackRepository packs) {
         return packs.getAvailablePacks().stream()
-                .filter(pack -> pack.getId().endsWith(FloodedEnd.DROWNED_PACK))
+                .filter(pack -> pack.getId().endsWith("drowned"))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Minecraft must list the drowned pack"));
     }
