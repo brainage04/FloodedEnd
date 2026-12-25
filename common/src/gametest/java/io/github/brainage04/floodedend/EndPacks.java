@@ -66,8 +66,7 @@ final class EndPacks {
         return settings(end, packs);
     }
 
-    // deprecated-api: the constructor needs a value for this field too
-    @SuppressWarnings("deprecation")
+    @SuppressWarnings("deprecation") // deprecated-api: the constructor needs this field too
     static NoiseGeneratorSettings withSeaLevel(
             final NoiseGeneratorSettings settings, final int seaLevel) {
         return new NoiseGeneratorSettings(
