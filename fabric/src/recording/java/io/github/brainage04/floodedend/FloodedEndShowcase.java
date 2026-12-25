@@ -83,7 +83,7 @@ public final class FloodedEndShowcase {
 
     private static final int WALK_TIMEOUT_TICKS = 200;
 
-    /** Deep below the island, still above the height where the void hurts. */
+    /** A good second of falling, with the island still in view. */
     private static final double FALLEN_Y = 42.0D;
 
     private static final int SWIM_TICKS = 30;
