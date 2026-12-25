@@ -86,7 +86,8 @@ public final class FloodedEndShowcase {
     /** A good second of falling, with the island still in view. */
     private static final double FALLEN_Y = 42.0D;
 
-    private static final int SWIM_TICKS = 30;
+    private static final int TURN_BACK_TICKS = 24;
+    private static final double EYE_HEIGHT = 1.62D;
     private static final int GLIDE_START_TICKS = 10;
     private static final int GLIDE_TICKS = 40;
 
@@ -346,7 +347,8 @@ public final class FloodedEndShowcase {
         startStage(context, id, "The End with FloodedEnd", "Off the same island is the sea");
         walkOffTheEdge(context, client -> client.player.isInWater());
         context.getInput().holdKey(options -> options.keyJump);
-        context.waitTicks(SWIM_TICKS);
+        ClientGameTestPlayerActions.turnTowards(
+                context, shore.feet().add(0.0D, EYE_HEIGHT, 0.0D), TURN_BACK_TICKS);
         server.runOnServer(
                 s ->
                         check(
@@ -355,8 +357,8 @@ public final class FloodedEndShowcase {
                                         .getFluidState(player(s).blockPosition().below())
                                         .is(FluidTags.WATER),
                                 "The player must swim in the sea"));
+        climbTheShore(context);
         endStage(context, id);
-        context.getInput().releaseKey(options -> options.keyJump);
 
         final Vec3 viewpoint = cityView();
         arrive(context, server, DRY_END, viewpoint, city.centre(), true, List.of());
@@ -443,20 +445,29 @@ public final class FloodedEndShowcase {
             final ClientGameTestContext context, final Predicate<Minecraft> arrived) {
         final double letGo = shore.edge() + LET_GO_PAST_EDGE;
         context.getInput().holdKey(options -> options.keyUp);
-        context.waitFor(
-                client ->
-                        client.player
-                                                .position()
-                                                .subtract(shore.feet())
-                                                .get(shore.outward().getAxis())
-                                        * shore.outward().getAxisDirection().getStep()
-                                >= letGo,
-                WALK_TIMEOUT_TICKS);
+        context.waitFor(client -> walked(client) >= letGo, WALK_TIMEOUT_TICKS);
         context.getInput().releaseKey(options -> options.keyUp);
         context.waitFor(arrived::test, WALK_TIMEOUT_TICKS);
     }
 
     /** Almost level, so that the next island stays in the picture through the fall. */
+    /** Ends the scene on land, because a swimmer bobs up and down on the spot. */
+    private static void climbTheShore(final ClientGameTestContext context) {
+        context.getInput().holdKey(options -> options.keyUp);
+        context.waitFor(
+                client -> client.player.onGround() && !client.player.isInWater(),
+                WALK_TIMEOUT_TICKS);
+        context.getInput().releaseKey(options -> options.keyJump);
+        context.waitFor(client -> walked(client) <= SHORE_LAND / 2.0D, WALK_TIMEOUT_TICKS);
+        context.getInput().releaseKey(options -> options.keyUp);
+    }
+
+    /** Blocks from the stand towards the sea. */
+    private static double walked(final Minecraft client) {
+        return client.player.position().subtract(shore.feet()).get(shore.outward().getAxis())
+                * shore.outward().getAxisDirection().getStep();
+    }
+
     private static Vec3 shoreView() {
         return Vec3.atCenterOf(shore.sea()).with(Direction.Axis.Y, shore.stand().getY());
     }
