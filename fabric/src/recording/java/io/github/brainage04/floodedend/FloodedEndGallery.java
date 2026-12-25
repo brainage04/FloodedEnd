@@ -71,8 +71,6 @@ public final class FloodedEndGallery implements FabricClientGameTest {
 
     private record Ship(AABB hull, Vec3 city) {}
 
-    private record Shot(GalleryView view, int corners) {}
-
     @Override
     public void runTest(final ClientGameTestContext context) {
         NaturalGallery.run(context, Difficulty.PEACEFUL, _ -> START, this::takePictures);
@@ -219,48 +217,48 @@ public final class FloodedEndGallery implements FabricClientGameTest {
         return null;
     }
 
+    /** One direction for all, so that the pictures compare. */
     private static List<GalleryView> clearViews(
             final MinecraftServer server, final List<Ship> ships) {
-        final List<GalleryView> views = new ArrayList<>();
-        for (int index = 0; index < ENDS.size(); index++) {
-            final Shot shot =
-                    bestShot(server.getLevel(ENDS.get(index).dimension()), ships.get(index));
-            if (shot.corners() < CLEAR_CORNERS) {
-                break;
-            }
-            views.add(shot.view());
-        }
-        return views;
-    }
-
-    /** Looks at the side of the ship, with as much of its hull and its city in sight as it can. */
-    private static Shot bestShot(final ServerLevel level, final Ship ship) {
-        final AABB hull = ship.hull();
-        final Vec3 middle = hull.getCenter();
-        final boolean alongX = hull.getXsize() > hull.getZsize();
-        final Vec3 toCity = ship.city().subtract(middle).horizontal().normalize();
-        Shot best = null;
-        double bestScore = -1.0D;
+        List<GalleryView> best = List.of();
+        double bestScore = 0.0D;
         for (int step = 0; step < VIEW_ANGLES; step++) {
             final double angle = step * Math.TAU / VIEW_ANGLES;
             final Vec3 aside = new Vec3(Math.cos(angle), 0.0D, Math.sin(angle));
-            final Vec3 eye = middle.add(aside.scale(SHIP_DISTANCE)).add(0.0D, EYE_ABOVE_SHIP, 0.0D);
-            final int corners = visibleCorners(level, eye, hull);
-            final double fromBow = Math.abs(alongX ? aside.x : aside.z);
-            final double cityBehind = Math.max(0.0D, -aside.dot(toCity));
-            final double score = corners * (1.0D - 0.6D * fromBow) * (0.4D + 0.6D * cityBehind);
-            if (score > bestScore) {
+            final List<GalleryView> views = new ArrayList<>();
+            double score = 1.0D;
+            for (int index = 0; index < ENDS.size(); index++) {
+                final Ship ship = ships.get(index);
+                final Vec3 middle = ship.hull().getCenter();
+                final Vec3 eye =
+                        middle.add(aside.scale(SHIP_DISTANCE)).add(0.0D, EYE_ABOVE_SHIP, 0.0D);
+                final ServerLevel level = server.getLevel(ENDS.get(index).dimension());
+                if (visibleCorners(level, eye, ship.hull()) < CLEAR_CORNERS) {
+                    break;
+                }
+                views.add(
+                        new GalleryView(
+                                eye,
+                                GalleryView.yawTowards(eye, middle),
+                                GalleryView.pitchTowards(eye, middle)));
+                score *= sideOn(ship, aside) * cityBehind(ship, aside);
+            }
+            if (views.size() == ENDS.size() && score > bestScore) {
                 bestScore = score;
-                best =
-                        new Shot(
-                                new GalleryView(
-                                        eye,
-                                        GalleryView.yawTowards(eye, middle),
-                                        GalleryView.pitchTowards(eye, middle)),
-                                corners);
+                best = views;
             }
         }
         return best;
+    }
+
+    private static double sideOn(final Ship ship, final Vec3 aside) {
+        final boolean alongX = ship.hull().getXsize() > ship.hull().getZsize();
+        return 1.0D - 0.6D * Math.abs(alongX ? aside.x : aside.z);
+    }
+
+    private static double cityBehind(final Ship ship, final Vec3 aside) {
+        final Vec3 toCity = ship.city().subtract(ship.hull().getCenter()).horizontal().normalize();
+        return 0.4D + 0.6D * Math.max(0.0D, -aside.dot(toCity));
     }
 
     private static int visibleCorners(final ServerLevel level, final Vec3 eye, final AABB hull) {
