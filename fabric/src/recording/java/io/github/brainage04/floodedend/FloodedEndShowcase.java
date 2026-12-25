@@ -457,8 +457,8 @@ public final class FloodedEndShowcase {
         context.waitFor(
                 client -> client.player.onGround() && !client.player.isInWater(),
                 WALK_TIMEOUT_TICKS);
-        context.getInput().releaseKey(options -> options.keyJump);
         context.waitFor(client -> walked(client) <= SHORE_LAND / 2.0D, WALK_TIMEOUT_TICKS);
+        context.getInput().releaseKey(options -> options.keyJump);
         context.getInput().releaseKey(options -> options.keyUp);
     }
 
