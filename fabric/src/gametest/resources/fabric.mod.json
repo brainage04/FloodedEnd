@@ -9,5 +9,11 @@
 		"fabric-gametest": [
 			"io.github.brainage04.floodedend.gametest.FabricServerGameTests"
 		]
-	}
+	},
+	"mixins": [
+		{
+			"config": "floodedend-pictures.mixins.json",
+			"environment": "client"
+		}
+	]
 }

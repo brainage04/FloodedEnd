@@ -1,22 +1,19 @@
 package io.github.brainage04.floodedend;
 
 import io.github.brainage04.minecraftmodconventions.ClientGameTestScenes;
-import io.github.brainage04.minecraftmodconventions.GalleryKit;
 import io.github.brainage04.minecraftmodconventions.GalleryView;
 import io.github.brainage04.minecraftmodconventions.NaturalGallery;
+import java.util.ArrayList;
+import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
@@ -32,9 +29,19 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
-/** Takes the three store pictures of FloodedEnd. */
+/** Takes the store pictures: the main island and an End city, dry and with each preset. */
 @SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
 public final class FloodedEndGallery implements FabricClientGameTest {
+    /** The same End without the mod's sea, with the sea of the moored preset, and drowned. */
+    private static final List<End> ENDS =
+            List.of(
+                    new End("vanilla", dimension("dry_end"), Integer.MAX_VALUE),
+                    new End("flooded", Level.END, EndOceanPreset.MOORED.seaLevel()),
+                    new End(
+                            "drowned",
+                            dimension("drowned_end"),
+                            EndOceanPreset.DROWNED.seaLevel()));
+
     private static final GalleryView START = new GalleryView(104.5D, 93.0D, 0.5D, 0.0F, 0.0F);
     private static final GalleryView MAIN_ISLAND =
             new GalleryView(-45.5D, 94.0D, 128.5D, -160.5F, 11.0F);
@@ -43,14 +50,20 @@ public final class FloodedEndGallery implements FabricClientGameTest {
     private static final int FIRST_CITY_CHUNK = 64;
     private static final int LAST_CITY_CHUNK = 400;
     private static final int VIEW_ANGLES = 24;
-    private static final double SHIP_DISTANCE = 40.0D;
-    private static final double BOAT_DISTANCE = 30.0D;
-    // Turns the sailor away from the ship, so that neither hides the other.
-    private static final float SHIP_ASIDE = 17.0F;
-    private static final float BOAT_PITCH = 4.0F;
-    private static final int BOAT_TICKS = 20;
+    private static final double SHIP_DISTANCE = 45.0D;
+    private static final double EYE_ABOVE_SHIP = 6.0D;
+
+    /** Of the eight corners of a ship's hull, how many have to be in sight. */
+    private static final int CLEAR_CORNERS = 7;
 
     private NaturalGallery gallery;
+
+    /** Its ship lies on the sea when it is lower than {@code shipBelow}. */
+    private record End(String name, ResourceKey<Level> dimension, int shipBelow) {}
+
+    private record Ship(AABB hull, Vec3 city) {}
+
+    private record Shot(GalleryView view, int corners) {}
 
     @Override
     public void runTest(final ClientGameTestContext context) {
@@ -59,30 +72,36 @@ public final class FloodedEndGallery implements FabricClientGameTest {
 
     private void takePictures(final NaturalGallery session) {
         this.gallery = session;
-        if (this.gallery.wants("01-main-island-at-sea")) {
-            this.fly("01-main-island-at-sea", MAIN_ISLAND);
-        }
-        final boolean ship = this.gallery.wants("02-end-ship-afloat");
-        final boolean boat = this.gallery.wants("03-sail-to-an-end-ship");
-        if (ship || boat) {
-            final AABB hull =
-                    this.gallery
-                            .server()
-                            .computeOnServer(server -> findShip(end(server.overworld())));
-            if (ship) {
-                this.fly("02-end-ship-afloat", this.viewOf(hull, SHIP_DISTANCE, 13.0D));
+        int number = 1;
+        for (final End end : ENDS) {
+            final String picture = "%02d-main-island-%s".formatted(number++, end.name());
+            if (this.gallery.wants(picture)) {
+                this.take(picture, end, MAIN_ISLAND);
             }
-            if (boat) {
-                this.sail("03-sail-to-an-end-ship", beside(this.viewOf(hull, BOAT_DISTANCE, 0.5D)));
+        }
+        List<GalleryView> ships = null;
+        for (int index = 0; index < ENDS.size(); index++) {
+            final End end = ENDS.get(index);
+            final String picture = "%02d-end-city-%s".formatted(number++, end.name());
+            if (this.gallery.wants(picture)) {
+                if (ships == null) {
+                    ships = this.gallery.server().computeOnServer(FloodedEndGallery::findShips);
+                }
+                this.take(picture, end, ships.get(index));
             }
         }
     }
 
-    private void fly(final String picture, final GalleryView view) {
+    private void take(final String picture, final End end, final GalleryView view) {
         this.gallery.onServer(
                 viewer -> {
                     viewer.setGameMode(GameType.SPECTATOR);
-                    enter(viewer, view);
+                    ClientGameTestScenes.teleport(
+                            viewer,
+                            viewer.level().getServer().getLevel(end.dimension()),
+                            view.position(),
+                            view.yaw(),
+                            view.pitch());
                 });
         this.gallery.look(view, CameraType.FIRST_PERSON);
         this.gallery.settle();
@@ -92,128 +111,118 @@ public final class FloodedEndGallery implements FabricClientGameTest {
         this.gallery.hideHud(false);
     }
 
-    private void sail(final String picture, final GalleryView view) {
-        this.gallery.onServer(
-                viewer -> {
-                    viewer.setGameMode(GameType.SURVIVAL);
-                    sailor().equip(viewer);
-                    enter(viewer, view);
-                    final Entity boat =
-                            EntityTypes.OAK_BOAT.create(viewer.level(), EntitySpawnReason.COMMAND);
-                    boat.snapTo(
-                            view.position().x,
-                            view.position().y,
-                            view.position().z,
-                            view.yaw(),
-                            0.0F);
-                    viewer.level().addFreshEntity(boat);
-                    ClientGameTestScenes.require(
-                            viewer.startRiding(boat, true, false),
-                            "The viewer must sit in the boat");
-                });
-        this.gallery.look(view, CameraType.THIRD_PERSON_BACK);
-        this.gallery.settle();
-        this.gallery.turnClient(view);
-        this.gallery.context().waitTicks(BOAT_TICKS);
-        this.gallery.clearHud();
-        this.gallery.capture(picture);
-        this.gallery.onServer(
-                viewer -> {
-                    final Entity boat = viewer.getVehicle();
-                    viewer.stopRiding();
-                    boat.discard();
-                });
+    private static ResourceKey<Level> dimension(final String name) {
+        return ResourceKey.create(
+                Registries.DIMENSION,
+                Identifier.fromNamespaceAndPath("floodedend_pictures", name));
     }
 
-    private static ServerLevel end(final ServerLevel level) {
-        return level.getServer().getLevel(Level.END);
-    }
-
-    private static void enter(final ServerPlayer viewer, final GalleryView view) {
-        ClientGameTestScenes.teleport(
-                viewer, end(viewer.level()), view.position(), view.yaw(), view.pitch());
-    }
-
-    /** The nearest ship of an End city that lies on the water. */
-    private static AABB findShip(final ServerLevel level) {
-        final StructureTemplate ship =
-                level.getStructureTemplateManager()
-                        .getOrCreate(Identifier.withDefaultNamespace("end_city/ship"));
+    /** The nearest End city whose ship is in clear view in every End, with a view for each. */
+    private static List<GalleryView> findShips(final MinecraftServer server) {
         final RandomSpreadStructurePlacement cities =
                 (RandomSpreadStructurePlacement)
-                        level.registryAccess()
+                        server.registryAccess()
                                 .lookupOrThrow(Registries.STRUCTURE_SET)
                                 .getOrThrow(BuiltinStructureSets.END_CITIES)
                                 .value()
                                 .placement();
+        final long seed = server.getLevel(Level.END).getSeed();
         final int spacing = cities.spacing();
         int ships = 0;
         for (int ring = FIRST_CITY_CHUNK / spacing; ring <= LAST_CITY_CHUNK / spacing; ring++) {
             for (int x = -ring; x <= ring; x++) {
                 for (int z = -ring; z <= ring; z += Math.abs(x) == ring ? 1 : 2 * ring) {
-                    final ChunkPos city =
-                            cities.getPotentialStructureChunk(
-                                    level.getSeed(), x * spacing, z * spacing);
-                    for (StructureStart start :
-                            level.getChunk(city.x(), city.z(), ChunkStatus.STRUCTURE_STARTS)
-                                    .getAllStarts()
-                                    .values()) {
-                        for (StructurePiece piece : start.getPieces()) {
-                            if (piece instanceof TemplateStructurePiece template
-                                    && template.template() == ship) {
-                                ships++;
-                                if (piece.getBoundingBox().minY() < level.getSeaLevel()) {
-                                    return AABB.of(piece.getBoundingBox());
-                                }
-                            }
-                        }
+                    final ChunkPos chunk =
+                            cities.getPotentialStructureChunk(seed, x * spacing, z * spacing);
+                    final List<Ship> found = shipsAt(server, chunk);
+                    if (found.size() < ENDS.size()) {
+                        continue;
+                    }
+                    ships++;
+                    final List<GalleryView> views = clearViews(server, found);
+                    if (views.size() == ENDS.size()) {
+                        return views;
                     }
                 }
             }
         }
-        throw new AssertionError(
-                "None of " + ships + " End city ships lies below sea level " + level.getSeaLevel());
+        throw new AssertionError("None of " + ships + " End cities shows its ship in every End");
     }
 
-    /** Looks at the side of the ship, from the angle at which most of its hull is in sight. */
-    private GalleryView viewOf(final AABB hull, final double distance, final double height) {
-        return this.gallery
-                .server()
-                .computeOnServer(
-                        server -> {
-                            final ServerLevel level = end(server.overworld());
-                            final Vec3 centre = hull.getCenter();
-                            GalleryView best = null;
-                            double bestScore = 0.0D;
-                            final boolean alongX = hull.getXsize() > hull.getZsize();
-                            for (int step = 0; step < VIEW_ANGLES; step++) {
-                                final double angle = step * Math.TAU / VIEW_ANGLES;
-                                final Vec3 eye =
-                                        new Vec3(
-                                                centre.x + Math.cos(angle) * distance,
-                                                level.getSeaLevel() + height,
-                                                centre.z + Math.sin(angle) * distance);
-                                final double fromBow =
-                                        Math.abs(alongX ? Math.cos(angle) : Math.sin(angle));
-                                final double score =
-                                        visibleCorners(level, eye, hull) * (1.0D - 0.6D * fromBow);
-                                if (score > bestScore) {
-                                    bestScore = score;
-                                    best =
-                                            new GalleryView(
-                                                    eye,
-                                                    GalleryView.yawTowards(eye, centre),
-                                                    GalleryView.pitchTowards(eye, centre));
-                                }
-                            }
-                            ClientGameTestScenes.require(
-                                    best != null, "No clear view of the ship at " + centre);
-                            return best;
-                        });
+    private static List<Ship> shipsAt(final MinecraftServer server, final ChunkPos chunk) {
+        final List<Ship> found = new ArrayList<>();
+        for (final End end : ENDS) {
+            final Ship ship = shipAt(server.getLevel(end.dimension()), chunk);
+            if (ship == null || ship.hull().minY >= end.shipBelow()) {
+                break;
+            }
+            found.add(ship);
+        }
+        return found;
     }
 
-    private static GalleryView beside(final GalleryView view) {
-        return new GalleryView(view.position(), view.yaw() + SHIP_ASIDE, BOAT_PITCH);
+    private static Ship shipAt(final ServerLevel level, final ChunkPos chunk) {
+        final StructureTemplate template =
+                level.getStructureTemplateManager()
+                        .getOrCreate(Identifier.withDefaultNamespace("end_city/ship"));
+        for (final StructureStart start :
+                level.getChunk(chunk.x(), chunk.z(), ChunkStatus.STRUCTURE_STARTS)
+                        .getAllStarts()
+                        .values()) {
+            for (final StructurePiece piece : start.getPieces()) {
+                if (piece instanceof TemplateStructurePiece part && part.template() == template) {
+                    return new Ship(
+                            AABB.of(piece.getBoundingBox()),
+                            Vec3.atCenterOf(
+                                    start.getPieces().getFirst().getBoundingBox().getCenter()));
+                }
+            }
+        }
+        return null;
+    }
+
+    private static List<GalleryView> clearViews(
+            final MinecraftServer server, final List<Ship> ships) {
+        final List<GalleryView> views = new ArrayList<>();
+        for (int index = 0; index < ENDS.size(); index++) {
+            final Shot shot =
+                    bestShot(server.getLevel(ENDS.get(index).dimension()), ships.get(index));
+            if (shot.corners() < CLEAR_CORNERS) {
+                break;
+            }
+            views.add(shot.view());
+        }
+        return views;
+    }
+
+    /** Looks at the side of the ship, with as much of its hull and its city in sight as it can. */
+    private static Shot bestShot(final ServerLevel level, final Ship ship) {
+        final AABB hull = ship.hull();
+        final Vec3 middle = hull.getCenter();
+        final boolean alongX = hull.getXsize() > hull.getZsize();
+        final Vec3 toCity = ship.city().subtract(middle).horizontal().normalize();
+        Shot best = null;
+        double bestScore = -1.0D;
+        for (int step = 0; step < VIEW_ANGLES; step++) {
+            final double angle = step * Math.TAU / VIEW_ANGLES;
+            final Vec3 aside = new Vec3(Math.cos(angle), 0.0D, Math.sin(angle));
+            final Vec3 eye = middle.add(aside.scale(SHIP_DISTANCE)).add(0.0D, EYE_ABOVE_SHIP, 0.0D);
+            final int corners = visibleCorners(level, eye, hull);
+            final double fromBow = Math.abs(alongX ? aside.x : aside.z);
+            final double cityBehind = Math.max(0.0D, -aside.dot(toCity));
+            final double score = corners * (1.0D - 0.6D * fromBow) * (0.4D + 0.6D * cityBehind);
+            if (score > bestScore) {
+                bestScore = score;
+                best =
+                        new Shot(
+                                new GalleryView(
+                                        eye,
+                                        GalleryView.yawTowards(eye, middle),
+                                        GalleryView.pitchTowards(eye, middle)),
+                                corners);
+            }
+        }
+        return best;
     }
 
     private static int visibleCorners(final ServerLevel level, final Vec3 eye, final AABB hull) {
@@ -238,24 +247,5 @@ public final class FloodedEndGallery implements FabricClientGameTest {
             }
         }
         return seen;
-    }
-
-    private static GalleryKit sailor() {
-        return GalleryKit.wearing(
-                        Items.DIAMOND_HELMET,
-                        Items.DIAMOND_CHESTPLATE,
-                        Items.DIAMOND_LEGGINGS,
-                        Items.DIAMOND_BOOTS)
-                .hotbar(
-                        new ItemStack(Items.DIAMOND_SWORD),
-                        new ItemStack(Items.BOW),
-                        new ItemStack(Items.DIAMOND_PICKAXE),
-                        new ItemStack(Items.ENDER_PEARL, 13),
-                        new ItemStack(Items.COOKED_BEEF, 37),
-                        new ItemStack(Items.GOLDEN_APPLE, 6),
-                        new ItemStack(Items.OAK_BOAT),
-                        new ItemStack(Items.END_STONE, 52),
-                        new ItemStack(Items.WATER_BUCKET))
-                .vitals(20.0F, 18, 33, 0.6F, 0.0F);
     }
 }
