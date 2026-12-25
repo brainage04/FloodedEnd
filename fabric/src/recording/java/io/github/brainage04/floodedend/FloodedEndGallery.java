@@ -40,10 +40,7 @@ public final class FloodedEndGallery implements FabricClientGameTest {
             List.of(
                     new End("vanilla", dimension("dry_end"), Integer.MAX_VALUE),
                     new End("flooded", Level.END, 58),
-                    new End(
-                            "drowned",
-                            dimension("drowned_end"),
-                            72));
+                    new End("drowned", dimension("drowned_end"), 72));
 
     private static final GalleryView START = new GalleryView(104.5D, 93.0D, 0.5D, 0.0F, 0.0F);
     private static final GalleryView MAIN_ISLAND =

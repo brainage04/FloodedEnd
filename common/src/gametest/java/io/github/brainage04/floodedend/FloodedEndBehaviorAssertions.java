@@ -149,10 +149,7 @@ public final class FloodedEndBehaviorAssertions {
                                 rotation,
                                 true);
                 final BlockPos towerPosition = tower.templatePosition();
-                EndShipMooring.moor(
-                        context,
-                        List.of(ship, tower),
-                        ocean);
+                EndShipMooring.moor(context, List.of(ship, tower), ocean);
                 helper.assertValueEqual(
                         ship.getBoundingBox().minY(),
                         ocean.seaLevel() - 4,
