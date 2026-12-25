@@ -2,33 +2,22 @@ package io.github.brainage04.floodedend;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.JsonOps;
-import com.mojang.serialization.Lifecycle;
-import io.github.brainage04.floodedend.command.FloodedEndCommand;
 import io.github.brainage04.floodedend.gametest.ServerGameTest;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalInt;
-import net.minecraft.commands.CommandSource;
-import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.MappedRegistry;
-import net.minecraft.core.RegistrationInfo;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.permissions.LevelBasedPermissionSet;
-import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -61,122 +50,6 @@ public final class FloodedEndBehaviorAssertions {
 
     private FloodedEndBehaviorAssertions() {}
 
-    @ServerGameTest(maxTicks = 100)
-    public static void assertCommandsRespectPermissionsAndReportErrors(
-            final GameTestHelper helper) {
-        final Feedback feedback = new Feedback();
-        final CommandSourceStack source =
-                helper.getLevel().getServer().createCommandSourceStack().withSource(feedback);
-        try {
-            command(
-                    source.withPermission(LevelBasedPermissionSet.forLevel(PermissionLevel.ALL)),
-                    "status");
-            helper.fail(
-                    "players without gamemaster permission must not execute FloodedEnd commands");
-        } catch (CommandSyntaxException expected) {
-            // Brigadier must reject the command, not merely hide its suggestions.
-        }
-        try {
-            helper.assertValueEqual(command(source, "status"), 1, "the live End ocean is active");
-            helper.assertTrue(
-                    feedback.contains("[FloodedEnd] Sea Level: 58   Fluid: Water   Aquifers: Off"),
-                    "status reads the live generator");
-            helper.assertValueEqual(
-                    EndOceanPreset.MOORED.seaLevel(),
-                    EndOcean.of(helper.getLevel().getServer().getLevel(Level.END)).seaLevel(),
-                    "the moored preset is the shipped ocean");
-            helper.assertValueEqual(
-                    command(source, "status minecraft:the_end"),
-                    1,
-                    "status takes the dimension to report");
-            helper.assertValueEqual(
-                    command(source, "status minecraft:overworld"),
-                    0,
-                    "a dimension that does not generate from the End's settings has no End ocean");
-            helper.assertTrue(
-                    feedback.contains(
-                            "[FloodedEnd] That dimension is not generated as an End, so it has no End sea."),
-                    "status rejects a dimension that is no End");
-            final int before = feedback.messages.size();
-            helper.assertValueEqual(command(source, "preset list"), 2, "both presets are listed");
-            helper.assertValueEqual(
-                    feedback.messages.size() - before, 1, "one answer names the mod once");
-            helper.assertTrue(
-                    feedback.contains("- Moored (sea level 58)")
-                            && feedback.contains("- Drowned (sea level 72)"),
-                    "list names both presets");
-            helper.assertValueEqual(
-                    command(source, "preset apply unknown"), 0, "unknown presets fail");
-            helper.assertTrue(
-                    feedback.contains("Unknown preset 'unknown'"),
-                    "unknown preset feedback is useful");
-            helper.assertValueEqual(
-                    command(source, "probe 29999984 29999984"),
-                    0,
-                    "probing an unloaded chunk fails");
-            helper.assertTrue(
-                    feedback.contains("The chunk at 29999984, 29999984 is not loaded."),
-                    "probe explains unloaded chunks");
-            assertDryEndGetsOneFailure(helper);
-        } catch (CommandSyntaxException error) {
-            throw new AssertionError("the registered commands must execute", error);
-        }
-        helper.succeed();
-    }
-
-    @ServerGameTest(maxTicks = 100)
-    public static void assertGeneratedOceanAndProbe(final GameTestHelper helper) {
-        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
-        helper.assertTrue(end != null, "the End is loaded");
-        // Inside the central void ring, away from the island and the arrival platform.
-        end.getChunk(32, 32);
-        final EndOcean.Column column = EndOcean.probe(end, 512, 512);
-        helper.assertValueEqual(
-                column.waterSurfaceY(), OptionalInt.of(57), "generated ocean surface");
-        helper.assertValueEqual(column.deepestWaterY(), OptionalInt.of(0), "generated ocean floor");
-        helper.assertValueEqual(column.waterBlocks(), 58, "the entire void column floods");
-        helper.assertTrue(
-                end.getBlockState(new BlockPos(512, 58, 512)).isAir(),
-                "blocks above the sea remain air");
-        final Feedback feedback = new Feedback();
-        final CommandSourceStack source =
-                end.getServer()
-                        .createCommandSourceStack()
-                        .withSource(feedback)
-                        .withLevel(end)
-                        .withPosition(new net.minecraft.world.phys.Vec3(512, 64, 512));
-        final BlockPos here = helper.absolutePos(BlockPos.ZERO);
-        final CommandSourceStack elsewhere =
-                source.withLevel(helper.getLevel())
-                        .withPosition(net.minecraft.world.phys.Vec3.atCenterOf(here));
-        try {
-            helper.assertValueEqual(
-                    command(source, "probe"), 1, "probe uses the source's x/z in the End");
-            helper.assertValueEqual(
-                    command(source, "probe 512 512"), 1, "explicit probe coordinates work");
-            helper.assertTrue(
-                    feedback.contains(
-                            "[FloodedEnd] Position: 512, 512\nWater: 58 blocks from y=0 to y=57\n"
-                                    + "Top of the Ground: none"),
-                    "probe describes real blocks");
-            helper.assertValueEqual(
-                    command(elsewhere, "probe"),
-                    0,
-                    "without coordinates, probe reads the source's own dimension");
-            helper.assertTrue(
-                    feedback.contains(
-                            "] Position: " + here.getX() + ", " + here.getZ() + "\nWater: none"),
-                    "probe says which column it read");
-            helper.assertValueEqual(
-                    command(elsewhere, "probe 512 512 minecraft:the_end"),
-                    1,
-                    "probe takes the dimension to read");
-        } catch (CommandSyntaxException error) {
-            throw new AssertionError(error);
-        }
-        helper.succeed();
-    }
-
     /**
      * The shipped sea level must leave the main island dry. Measures the generated ground (the top
      * non-fluid block) within 40 blocks of the exit portal for this test world's seed and for the
@@ -187,8 +60,8 @@ public final class FloodedEndBehaviorAssertions {
     public static void assertMainIslandStaysAboveTheWater(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         helper.assertTrue(end != null, "the End is loaded");
-        final var generator = (NoiseBasedChunkGenerator) end.getChunkSource().getGenerator();
-        final EndOcean ocean = EndOcean.of(end);
+        final var generator = EndPacks.generator(end, EndPacks.shipped(end));
+        final EndOcean ocean = EndOcean.of(generator);
         helper.assertTrue(ocean.flooded(), "the End generates its ocean");
         for (long seed : new long[] {end.getSeed(), DOCUMENTED_SEED}) {
             final RandomState randomState =
@@ -240,83 +113,11 @@ public final class FloodedEndBehaviorAssertions {
     }
 
     @ServerGameTest(maxTicks = 100)
-    public static void assertProbeHandlesDryAndCappedColumns(final GameTestHelper helper) {
-        final ServerLevel level = helper.getLevel();
-        final BlockPos origin = helper.absolutePos(new BlockPos(1, 1, 1));
-        final List<BlockState> original = new ArrayList<>();
-        final BlockPos.MutableBlockPos cursor =
-                new BlockPos.MutableBlockPos(origin.getX(), 0, origin.getZ());
-        try {
-            for (int y = level.getMinY(); y <= level.getMaxY(); y++) {
-                cursor.setY(y);
-                original.add(level.getBlockState(cursor));
-                level.setBlock(cursor, Blocks.AIR.defaultBlockState(), 2);
-            }
-            helper.assertTrue(level.getMinY() < -1, "the test level builds below y=-1");
-            final int top = level.getMaxY();
-            final int[] waterYs = {-1, 0, top};
-            for (int y : waterYs) {
-                level.setBlock(cursor.setY(y), Blocks.WATER.defaultBlockState(), 2);
-            }
-            final String waterOnly =
-                    EndOcean.probe(level, origin.getX(), origin.getZ()).describe().getString();
-            for (int y : waterYs) {
-                level.setBlock(cursor.setY(y), Blocks.AIR.defaultBlockState(), 2);
-            }
-            final String airOnly =
-                    EndOcean.probe(level, origin.getX(), origin.getZ()).describe().getString();
-            final String column = "Position: " + origin.getX() + ", " + origin.getZ() + "\n";
-            helper.assertValueEqual(
-                    List.of(waterOnly, airOnly),
-                    List.of(
-                            column
-                                    + "Water: 3 blocks from y=-1 to y="
-                                    + top
-                                    + "\nTop of the Ground: none",
-                            column + "Water: none\nTop of the Ground: none"),
-                    "the probe of water at y=-1, y=0 and the top build layer, then of air only");
-            level.setBlock(origin, Blocks.END_STONE.defaultBlockState(), 2);
-            final EndOcean.Column dry = EndOcean.probe(level, origin.getX(), origin.getZ());
-            helper.assertTrue(
-                    !dry.isFlooded()
-                            && dry.describe()
-                                    .getString()
-                                    .contains("Water: none\nTop of the Ground: End Stone at y="),
-                    "dry columns report no water");
-            level.setBlock(origin.above(), Blocks.WATER.defaultBlockState(), 2);
-            level.setBlock(origin.above(3), Blocks.WATER.defaultBlockState(), 2);
-            level.setBlock(origin.above(4), Blocks.END_STONE.defaultBlockState(), 2);
-            final EndOcean.Column capped = EndOcean.probe(level, origin.getX(), origin.getZ());
-            helper.assertValueEqual(capped.waterBlocks(), 2, "air gaps are not counted as water");
-            helper.assertValueEqual(
-                    capped.deepestWaterY(),
-                    OptionalInt.of(origin.getY() + 1),
-                    "lowest water block");
-            helper.assertValueEqual(
-                    capped.waterSurfaceY(),
-                    OptionalInt.of(origin.getY() + 3),
-                    "highest water block");
-            helper.assertValueEqual(
-                    capped.landY(),
-                    OptionalInt.of(origin.getY() + 4),
-                    "solid cap is the highest non-water block");
-            helper.assertValueEqual(
-                    capped.land().getBlock(), Blocks.END_STONE, "solid cap is the ground");
-        } finally {
-            for (int i = 0; i < original.size(); i++) {
-                level.setBlock(
-                        cursor.set(origin.getX(), level.getMinY() + i, origin.getZ()),
-                        original.get(i),
-                        2);
-            }
-        }
-        helper.succeed();
-    }
-
-    @ServerGameTest(maxTicks = 100)
     public static void assertShipsMoorAtBothWaterlines(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
-        final var generator = end.getChunkSource().getGenerator();
+        final var generator = EndPacks.generator(end, EndPacks.shipped(end));
+        final EndOcean shipped = EndOcean.of(generator);
+        final EndOcean drowned = EndOcean.of(EndPacks.generator(end, EndPacks.drowned(end)));
         final RandomState randomState = end.getChunkSource().randomState();
         final Structure.GenerationContext context =
                 new Structure.GenerationContext(
@@ -332,7 +133,7 @@ public final class FloodedEndBehaviorAssertions {
                         end,
                         biome -> true);
         for (Rotation rotation : Rotation.values()) {
-            for (EndOceanPreset preset : EndOceanPreset.PRESETS) {
+            for (final EndOcean ocean : List.of(shipped, drowned)) {
                 final var ship =
                         new EndCityPieces.EndCityPiece(
                                 end.getStructureTemplateManager(),
@@ -351,11 +152,11 @@ public final class FloodedEndBehaviorAssertions {
                 EndShipMooring.moor(
                         context,
                         List.of(ship, tower),
-                        new EndOcean(preset.seaLevel(), Blocks.WATER.defaultBlockState(), false));
+                        ocean);
                 helper.assertValueEqual(
                         ship.getBoundingBox().minY(),
-                        preset.seaLevel() - 4,
-                        "ship keel follows the preset waterline");
+                        ocean.seaLevel() - 4,
+                        "ship keel follows the waterline");
                 helper.assertValueEqual(
                         tower.templatePosition(),
                         towerPosition,
@@ -370,7 +171,7 @@ public final class FloodedEndBehaviorAssertions {
                         Rotation.NONE,
                         true);
         final BlockPos position = outside.templatePosition();
-        EndShipMooring.moor(context, List.<StructurePiece>of(outside), EndOcean.of(end));
+        EndShipMooring.moor(context, List.<StructurePiece>of(outside), shipped);
         helper.assertValueEqual(
                 outside.templatePosition(),
                 position,
@@ -386,7 +187,7 @@ public final class FloodedEndBehaviorAssertions {
         EndShipMooring.moor(
                 context,
                 List.<StructurePiece>of(aboveBuildHeight),
-                new EndOcean(250, Blocks.WATER.defaultBlockState(), false));
+                new EndOcean(250, Blocks.WATER.defaultBlockState()));
         helper.assertValueEqual(
                 aboveBuildHeight.templatePosition(),
                 skyPosition,
@@ -414,7 +215,7 @@ public final class FloodedEndBehaviorAssertions {
                                 new BlockPos(x, 120, 0),
                                 rotation,
                                 true);
-                EndShipMooring.moor(coast, List.of(ship), EndOcean.of(end));
+                EndShipMooring.moor(coast, List.of(ship), shipped);
                 final var hull = ship.getBoundingBox();
                 if (hull.minY() != 54) {
                     continue;
@@ -751,37 +552,6 @@ public final class FloodedEndBehaviorAssertions {
                 biome -> true);
     }
 
-    static int command(final CommandSourceStack source, final String arguments)
-            throws CommandSyntaxException {
-        return source.getServer()
-                .getCommands()
-                .getDispatcher()
-                .execute("floodedend " + arguments, source);
-    }
-
-    /** A data pack can give {@code minecraft:end} its dry settings back. */
-    private static void assertDryEndGetsOneFailure(final GameTestHelper helper) {
-        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
-        final var dryEnd =
-                new MappedRegistry<>(Registries.NOISE_SETTINGS, Lifecycle.stable())
-                        .register(
-                                NoiseGeneratorSettings.END,
-                                drySettings(end),
-                                RegistrationInfo.BUILT_IN);
-        final Feedback feedback = new Feedback();
-        helper.assertValueEqual(
-                FloodedEndCommand.reportOcean(
-                        end.getServer().createCommandSourceStack().withSource(feedback),
-                        new NoiseBasedChunkGenerator(
-                                end.getChunkSource().getGenerator().getBiomeSource(), dryEnd)),
-                0,
-                "status of a dry End fails");
-        helper.assertValueEqual(
-                feedback.messages,
-                List.of("[FloodedEnd] The End is dry: its ocean is not active."),
-                "a dry End gets one line");
-    }
-
     /** The End's settings with vanilla's sea: none. */
     private static NoiseGeneratorSettings drySettings(final ServerLevel end) {
         final var settings =
@@ -807,42 +577,5 @@ public final class FloodedEndBehaviorAssertions {
         return NoiseGeneratorSettings.DIRECT_CODEC
                 .parse(ops, dryJson)
                 .getOrThrow(error -> new AssertionError("decode dry settings: " + error));
-    }
-
-    static final class Feedback implements CommandSource {
-        private final List<String> messages = new ArrayList<>();
-        private final boolean acceptsSuccess;
-
-        Feedback() {
-            this(true);
-        }
-
-        Feedback(final boolean acceptsSuccess) {
-            this.acceptsSuccess = acceptsSuccess;
-        }
-
-        @Override
-        public void sendSystemMessage(final Component message) {
-            this.messages.add(message.getString());
-        }
-
-        boolean contains(final String text) {
-            return this.messages.stream().anyMatch(message -> message.contains(text));
-        }
-
-        @Override
-        public boolean acceptsSuccess() {
-            return this.acceptsSuccess;
-        }
-
-        @Override
-        public boolean acceptsFailure() {
-            return true;
-        }
-
-        @Override
-        public boolean shouldInformAdmins() {
-            return false;
-        }
     }
 }

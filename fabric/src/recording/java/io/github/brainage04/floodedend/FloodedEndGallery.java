@@ -35,15 +35,15 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 /** Takes the store pictures: the main island and an End city, dry and with each preset. */
 @SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
 public final class FloodedEndGallery implements FabricClientGameTest {
-    /** The same End without the mod's sea, with the sea of the moored preset, and drowned. */
+    /** The same End without the mod, with its sea, and with the sea of its drowned pack. */
     private static final List<End> ENDS =
             List.of(
                     new End("vanilla", dimension("dry_end"), Integer.MAX_VALUE),
-                    new End("flooded", Level.END, EndOceanPreset.MOORED.seaLevel()),
+                    new End("flooded", Level.END, 58),
                     new End(
                             "drowned",
                             dimension("drowned_end"),
-                            EndOceanPreset.DROWNED.seaLevel()));
+                            72));
 
     private static final GalleryView START = new GalleryView(104.5D, 93.0D, 0.5D, 0.0F, 0.0F);
     private static final GalleryView MAIN_ISLAND =

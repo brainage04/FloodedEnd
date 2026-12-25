@@ -7,7 +7,6 @@ import com.mojang.serialization.JsonOps;
 import io.github.brainage04.floodedend.gametest.ServerGameTest;
 import java.io.IOException;
 import java.io.Reader;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -133,9 +132,10 @@ public final class FloodedEndGenerationAssertions {
     }
 
     /**
-     * FloodedEnd ships a whole copy of vanilla's {@code minecraft:end} noise settings. It must
-     * differ from the vanilla data pack's copy in the fluid and the sea level only, so a Minecraft
-     * update that changes the End's terrain fails here instead of being silently overridden.
+     * FloodedEnd and its drowned pack each ship a whole copy of vanilla's {@code minecraft:end}
+     * noise settings. They must differ from the vanilla data pack's copy in the fluid and the sea
+     * level only, so a Minecraft update that changes the End's terrain fails here instead of being
+     * silently overridden.
      */
     @ServerGameTest(maxTicks = 100)
     public static void assertShippedEndSettingsFollowVanilla(final GameTestHelper helper) {
@@ -166,25 +166,24 @@ public final class FloodedEndGenerationAssertions {
             throw new AssertionError("could not read vanilla's End settings", error);
         }
         final JsonObject expected = encode(ops, vanilla);
-        final JsonObject actual =
-                encode(
-                        ops,
-                        ((NoiseBasedChunkGenerator) end.getChunkSource().getGenerator())
-                                .generatorSettings()
-                                .value());
-        final Set<String> fields = new TreeSet<>(expected.keySet());
-        fields.addAll(actual.keySet());
-        final List<String> changed = new ArrayList<>();
-        for (String field : fields) {
-            if (!Objects.equals(expected.get(field), actual.get(field))) {
-                changed.add(field);
-            }
-        }
+        final JsonObject shipped = encode(ops, EndPacks.shipped(end));
         helper.assertValueEqual(
-                changed,
+                changedFields(expected, shipped),
                 List.of("default_fluid", "sea_level"),
-                "the live End settings differ from vanilla's in the fluid and the sea level only");
+                "the mod's End settings differ from vanilla's in the fluid and the sea level only");
+        helper.assertValueEqual(
+                changedFields(shipped, encode(ops, EndPacks.drowned(end))),
+                List.of("sea_level"),
+                "the drowned pack raises the sea and changes nothing else");
         helper.succeed();
+    }
+
+    private static List<String> changedFields(final JsonObject before, final JsonObject after) {
+        final Set<String> fields = new TreeSet<>(before.keySet());
+        fields.addAll(after.keySet());
+        return fields.stream()
+                .filter(field -> !Objects.equals(before.get(field), after.get(field)))
+                .toList();
     }
 
     private static EndCityAtSea endCity(final RegistryAccess access) {

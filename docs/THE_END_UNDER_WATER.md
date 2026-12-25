@@ -50,11 +50,11 @@ box above the real terrain and admit cities whose ground would otherwise be too 
 
 ## The dragon fight
 
-Run end to end in both presets, on a dedicated server with a production client. Arrival was a real portal: an End
+Run end to end at both sea levels, on a dedicated server with a production client. Arrival was a real portal: an End
 portal block was placed in the overworld and the player walked into it, which runs the same code path as a
 stronghold portal (`EndPortalBlock` builds the arrival platform and moves the player to the End's spawn point).
 
-### `moored` (the shipped ocean, sea level 58)
+### The shipped ocean (sea level 58)
 
 | step | what was observed |
 | --- | --- |
@@ -69,7 +69,7 @@ stronghold portal (`EndPortalBlock` builds the arrival platform and moves the pl
 The fight itself is vanilla. The only flooded difference a player meets is arriving in nine blocks of water and
 swimming up, which takes less than one breath.
 
-### `drowned` (sea level 72, installed with `/floodedend preset apply drowned`)
+### The Drowned End data pack (sea level 72)
 
 | step | what was observed |
 | --- | --- |
@@ -82,7 +82,7 @@ swimming up, which takes less than one breath.
 | leaving | the player was set to survival and stood in a portal block at (1.5, 71.5, 0.5); the client showed the End poem and the player returned to the overworld |
 
 The fight still runs at either waterline: the dragon flies, the crystals heal at the vanilla rate, the pillars still
-perch and the portal still activates and works. The drowned preset changes only the arena floor.
+perch and the portal still activates and works. The drowned sea changes only the arena floor.
 
 ## Where a ship may moor
 
@@ -156,7 +156,7 @@ the End biomes restricted to columns with at most 12 blocks of water, using `min
 tall enough to reach into the light, with its own world regeneration and re-shoot.
 
 **An aquatic mob.** A single passive fish shoal in the End ocean would give the water life without touching the
-dragon fight. It needs a new entity, spawn placement and loot, and it belongs behind the same preset
+dragon fight. It needs a new entity, spawn placement and loot, and it belongs behind the same data pack
 mechanism, because it changes what a player meets while crossing the sea.
 
 **Mechanics.** The flooding suggests one mechanic: Endermen reacting to water, by avoiding it or taking damage in

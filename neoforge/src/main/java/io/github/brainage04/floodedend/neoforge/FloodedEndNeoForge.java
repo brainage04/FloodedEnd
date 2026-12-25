@@ -2,12 +2,13 @@ package io.github.brainage04.floodedend.neoforge;
 
 import io.github.brainage04.floodedend.EndCityAtSea;
 import io.github.brainage04.floodedend.FloodedEnd;
-import io.github.brainage04.floodedend.command.FloodedEndCommand;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackSource;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.AddPackFindersEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 @Mod(FloodedEnd.MOD_ID)
@@ -21,8 +22,15 @@ public final class FloodedEndNeoForge {
                                 Registries.STRUCTURE_TYPE,
                                 FloodedEnd.of(EndCityAtSea.NAME),
                                 () -> EndCityAtSea.TYPE));
-        NeoForge.EVENT_BUS.addListener(
-                RegisterCommandsEvent.class,
-                event -> FloodedEndCommand.register(event.getDispatcher()));
+        modBus.addListener(
+                AddPackFindersEvent.class,
+                event ->
+                        event.addPackFinders(
+                                FloodedEnd.of("resourcepacks/" + FloodedEnd.DROWNED_PACK),
+                                PackType.SERVER_DATA,
+                                FloodedEnd.DROWNED_PACK_TITLE,
+                                PackSource.FEATURE,
+                                false,
+                                Pack.Position.TOP));
     }
 }
