@@ -1,6 +1,7 @@
 package io.github.brainage04.floodedend;
 
 import io.github.brainage04.minecraftmodconventions.ClientGameTestScenes;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
 import io.github.brainage04.minecraftmodconventions.GalleryView;
 import io.github.brainage04.minecraftmodconventions.NaturalGallery;
 import java.util.ArrayList;
@@ -13,7 +14,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Util;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
@@ -46,6 +49,14 @@ public final class FloodedEndGallery implements FabricClientGameTest {
     private static final GalleryView MAIN_ISLAND =
             new GalleryView(-45.5D, 94.0D, 128.5D, -160.5F, 11.0F);
 
+    private static final int DRAGON_TIMEOUT_TICKS = 1200;
+
+    /**
+     * Complementary fades between its light with and without a dragon by 2/255 every 0.067 seconds
+     * (deferred1.glsl:505-517), which takes 8.5 seconds.
+     */
+    private static final long LIGHT_FADE_MILLIS = 10_000L;
+
     // End cities start 1008 blocks from the middle, past the outer ring of void.
     private static final int FIRST_CITY_CHUNK = 64;
     private static final int LAST_CITY_CHUNK = 400;
@@ -76,7 +87,9 @@ public final class FloodedEndGallery implements FabricClientGameTest {
         for (final End end : ENDS) {
             final String picture = "%02d-main-island-%s".formatted(number++, end.name());
             if (this.gallery.wants(picture)) {
-                this.take(picture, end, MAIN_ISLAND);
+                this.arrive(end, MAIN_ISLAND);
+                this.endDragonFight(end);
+                this.take(picture);
             }
         }
         List<GalleryView> ships = null;
@@ -87,12 +100,13 @@ public final class FloodedEndGallery implements FabricClientGameTest {
                 if (ships == null) {
                     ships = this.gallery.server().computeOnServer(FloodedEndGallery::findShips);
                 }
-                this.take(picture, end, ships.get(index));
+                this.arrive(end, ships.get(index));
+                this.take(picture);
             }
         }
     }
 
-    private void take(final String picture, final End end, final GalleryView view) {
+    private void arrive(final End end, final GalleryView view) {
         this.gallery.onServer(
                 viewer -> {
                     viewer.setGameMode(GameType.SPECTATOR);
@@ -105,6 +119,34 @@ public final class FloodedEndGallery implements FabricClientGameTest {
                 });
         this.gallery.look(view, CameraType.FIRST_PERSON);
         this.gallery.settle();
+    }
+
+    /** The shader dims the light and hides the water while the dragon lives. */
+    private void endDragonFight(final End end) {
+        ClientGameTestWaits.waitForServer(
+                this.gallery.context(),
+                this.gallery.server(),
+                server -> !server.getLevel(end.dimension()).getDragons().isEmpty(),
+                DRAGON_TIMEOUT_TICKS,
+                "the dragon of the " + end.name() + " End to appear");
+        this.gallery.onServer(
+                viewer -> {
+                    final ServerLevel level = viewer.level();
+                    for (final EnderDragon dragon : List.copyOf(level.getDragons())) {
+                        level.getDragonFight().setDragonKilled(dragon);
+                        dragon.discard();
+                    }
+                });
+        this.gallery.settle();
+    }
+
+    private void take(final String picture) {
+        final long arrived = Util.getMillis();
+        this.gallery
+                .context()
+                .waitFor(
+                        _ -> Util.getMillis() - arrived >= LIGHT_FADE_MILLIS,
+                        ClientGameTestContext.NO_TIMEOUT);
         this.gallery.hideHud(true);
         this.gallery.context().waitTick();
         this.gallery.capture(picture);
@@ -113,8 +155,7 @@ public final class FloodedEndGallery implements FabricClientGameTest {
 
     private static ResourceKey<Level> dimension(final String name) {
         return ResourceKey.create(
-                Registries.DIMENSION,
-                Identifier.fromNamespaceAndPath("floodedend_pictures", name));
+                Registries.DIMENSION, Identifier.fromNamespaceAndPath("floodedend_pictures", name));
     }
 
     /** The nearest End city whose ship is in clear view in every End, with a view for each. */
