@@ -19,4 +19,10 @@ public interface MooredChunkReferences {
     void floodedend$setMooredReferences(long[] starts);
 
     void floodedend$copyMooredReferences(MooredChunkReferences source);
+
+    boolean floodedend$hasLegacyFloodWaterAt(int minY, int maxY);
+
+    void floodedend$setLegacyFloodWaterLevels(long[] levels);
+
+    long[] floodedend$legacyFloodWaterLevels();
 }

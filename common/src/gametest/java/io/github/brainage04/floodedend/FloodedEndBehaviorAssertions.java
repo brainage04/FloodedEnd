@@ -452,6 +452,7 @@ public final class FloodedEndBehaviorAssertions {
             ship.placeInWorld(end, position, position, settings, RandomSource.create(1), 2);
             if (waterPos != null) {
                 end.setBlock(waterPos, Blocks.WATER.defaultBlockState(), 2);
+                EndIslandStructures.recordLegacyFloodWater(chunk);
             }
             chunk.setStartForStructure(
                     city,
@@ -501,6 +502,7 @@ public final class FloodedEndBehaviorAssertions {
             clear(end, hull.inflatedBy(14));
             if (waterPos != null) {
                 end.setBlock(waterPos, Blocks.AIR.defaultBlockState(), 2);
+                EndIslandStructures.recordLegacyFloodWater(chunk);
             }
             chunk.setAllStarts(previousStarts);
         }

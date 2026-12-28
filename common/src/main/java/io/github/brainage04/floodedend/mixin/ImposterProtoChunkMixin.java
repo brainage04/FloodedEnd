@@ -45,4 +45,19 @@ public abstract class ImposterProtoChunkMixin implements MooredChunkReferences {
     public void floodedend$copyMooredReferences(final MooredChunkReferences source) {
         ((MooredChunkReferences) this.wrapped).floodedend$copyMooredReferences(source);
     }
+
+    @Override
+    public boolean floodedend$hasLegacyFloodWaterAt(final int minY, final int maxY) {
+        return ((MooredChunkReferences) this.wrapped).floodedend$hasLegacyFloodWaterAt(minY, maxY);
+    }
+
+    @Override
+    public void floodedend$setLegacyFloodWaterLevels(final long[] levels) {
+        ((MooredChunkReferences) this.wrapped).floodedend$setLegacyFloodWaterLevels(levels);
+    }
+
+    @Override
+    public long[] floodedend$legacyFloodWaterLevels() {
+        return ((MooredChunkReferences) this.wrapped).floodedend$legacyFloodWaterLevels();
+    }
 }

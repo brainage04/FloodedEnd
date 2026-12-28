@@ -1,6 +1,7 @@
 package io.github.brainage04.floodedend.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import io.github.brainage04.floodedend.EndIslandStructures;
 import io.github.brainage04.floodedend.MooredChunkReferences;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -50,5 +51,6 @@ public abstract class SerializableChunkDataMixin {
                 marks.floodedend$setMooredReferences(references.get());
             }
         }
+        EndIslandStructures.recordLegacyFloodWater(chunk);
     }
 }

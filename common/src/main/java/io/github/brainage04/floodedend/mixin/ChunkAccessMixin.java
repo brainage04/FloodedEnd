@@ -20,6 +20,8 @@ public abstract class ChunkAccessMixin implements MooredChunkReferences {
 
     @Unique private boolean floodedend$referencesChecked;
 
+    @Unique private long[] floodedend$legacyFloodWaterLevels = new long[0];
+
     @Shadow
     public abstract void markUnsaved();
 
@@ -80,5 +82,26 @@ public abstract class ChunkAccessMixin implements MooredChunkReferences {
             this.floodedend$addMooredReference(start);
         }
         this.floodedend$referencesChecked = source.floodedend$referencesChecked();
+        this.floodedend$legacyFloodWaterLevels = source.floodedend$legacyFloodWaterLevels();
+    }
+
+    @Override
+    public boolean floodedend$hasLegacyFloodWaterAt(final int minY, final int maxY) {
+        for (final long level : this.floodedend$legacyFloodWaterLevels) {
+            if (level >= minY && level <= maxY) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void floodedend$setLegacyFloodWaterLevels(final long[] levels) {
+        this.floodedend$legacyFloodWaterLevels = levels;
+    }
+
+    @Override
+    public long[] floodedend$legacyFloodWaterLevels() {
+        return this.floodedend$legacyFloodWaterLevels;
     }
 }

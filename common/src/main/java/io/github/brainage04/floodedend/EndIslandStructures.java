@@ -187,25 +187,38 @@ public final class EndIslandStructures {
     }
 
     private static boolean hasLegacyFloodWaterAtKeel(final ChunkAccess chunk, final int keelY) {
-        for (int y = keelY; y <= keelY + EndShipMooring.SHIP_DRAFT; y++) {
-            final int index = chunk.getSectionIndex(y);
-            if (index < 0 || index >= chunk.getSections().length) {
-                continue;
-            }
+        return chunk instanceof MooredChunkReferences marks
+                && marks.floodedend$hasLegacyFloodWaterAt(keelY, keelY + EndShipMooring.SHIP_DRAFT);
+    }
+
+    /** Records water heights from a saved chunk while it is deserialized, before generation. */
+    public static void recordLegacyFloodWater(final ChunkAccess chunk) {
+        if (!(chunk instanceof MooredChunkReferences marks)) {
+            return;
+        }
+        final List<Long> levels = new ArrayList<>();
+        final int minSectionY = chunk.getMinSectionY();
+        for (int index = 0; index < chunk.getSections().length; index++) {
             final LevelChunkSection section = chunk.getSection(index);
             if (section == null || !section.maybeHas(state -> state.is(Blocks.WATER))) {
                 continue;
             }
-            final int localY = SectionPos.sectionRelative(y);
-            for (int z = 0; z < SectionPos.SECTION_SIZE; z++) {
-                for (int x = 0; x < SectionPos.SECTION_SIZE; x++) {
-                    if (section.getBlockState(x, localY, z).is(Blocks.WATER)) {
-                        return true;
+            final int sectionBaseY = SectionPos.sectionToBlockCoord(minSectionY + index);
+            for (int localY = 0; localY < SectionPos.SECTION_SIZE; localY++) {
+                boolean found = false;
+                for (int z = 0; z < SectionPos.SECTION_SIZE && !found; z++) {
+                    for (int x = 0; x < SectionPos.SECTION_SIZE; x++) {
+                        if (section.getBlockState(x, localY, z).is(Blocks.WATER)) {
+                            levels.add((long) (sectionBaseY + localY));
+                            found = true;
+                            break;
+                        }
                     }
                 }
             }
         }
-        return false;
+        marks.floodedend$setLegacyFloodWaterLevels(
+                levels.stream().mapToLong(Long::longValue).toArray());
     }
 
     private static boolean isShip(final StructurePiece piece) {
@@ -277,20 +290,7 @@ public final class EndIslandStructures {
     }
 
     private static boolean hasLegacyFloodWater(final ChunkAccess chunk) {
-        for (final LevelChunkSection section : chunk.getSections()) {
-            if (section == null || !section.maybeHas(state -> state.is(Blocks.WATER))) {
-                continue;
-            }
-            for (int y = 0; y < SectionPos.SECTION_SIZE; y++) {
-                for (int z = 0; z < SectionPos.SECTION_SIZE; z++) {
-                    for (int x = 0; x < SectionPos.SECTION_SIZE; x++) {
-                        if (section.getBlockState(x, y, z).is(Blocks.WATER)) {
-                            return true;
-                        }
-                    }
-                }
-            }
-        }
-        return false;
+        return chunk instanceof MooredChunkReferences marks
+                && marks.floodedend$legacyFloodWaterLevels().length > 0;
     }
 }

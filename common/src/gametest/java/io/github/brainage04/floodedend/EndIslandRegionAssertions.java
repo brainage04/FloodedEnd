@@ -654,6 +654,7 @@ public final class EndIslandRegionAssertions {
             }
             sections[index] = fresh;
         }
+        EndIslandStructures.recordLegacyFloodWater(chunk);
     }
 
     private static Map<Structure, LongSet> copyReferences(final ChunkAccess chunk) {
