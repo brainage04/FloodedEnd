@@ -26,11 +26,9 @@ public abstract class SerializableChunkDataMixin {
     @ModifyReturnValue(method = "copyOf", at = @At("RETURN"))
     private static SerializableChunkData floodedend$saveMooredReferences(
             final SerializableChunkData data, final ServerLevel level, final ChunkAccess chunk) {
-        if (chunk instanceof MooredChunkReferences marks) {
-            final long[] references = marks.floodedend$mooredReferences();
-            if (references.length > 0) {
-                data.structureData().putLongArray(MOORED_REFERENCES_TAG, references);
-            }
+        if (chunk instanceof MooredChunkReferences marks && marks.floodedend$referencesChecked()) {
+            data.structureData()
+                    .putLongArray(MOORED_REFERENCES_TAG, marks.floodedend$mooredReferences());
         }
         return data;
     }
@@ -44,10 +42,9 @@ public abstract class SerializableChunkDataMixin {
             final CallbackInfoReturnable<ProtoChunk> cir) {
         final ProtoChunk chunk = cir.getReturnValue();
         if (chunk instanceof MooredChunkReferences marks) {
-            final long[] references =
-                    this.structureData.getLongArray(MOORED_REFERENCES_TAG).orElse(null);
-            if (references != null && references.length > 0) {
-                marks.floodedend$setMooredReferences(references);
+            final var references = this.structureData.getLongArray(MOORED_REFERENCES_TAG);
+            if (references.isPresent()) {
+                marks.floodedend$setMooredReferences(references.get());
             }
         }
     }

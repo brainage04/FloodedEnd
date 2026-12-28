@@ -528,8 +528,8 @@ public final class FloodedEndBehaviorAssertions {
             startChunk.setStartForStructure(
                     city,
                     new StructureStart(city, startPos, 0, new PiecesContainer(List.of(piece))));
-            // What the level's own generation writes for a start whose box reaches the chunk.
-            writtenChunk.addReferenceForStructure(city, startPos.pack());
+            EndIslandRegionAssertions.createReferences(
+                    end, generator, written, writtenChunk, startPos, startChunk);
             final List<BlockState> hullBefore = hullStates(end, hull);
             int hullBlocks = 0;
             for (BlockState state : hullBefore) {

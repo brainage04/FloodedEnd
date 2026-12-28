@@ -168,7 +168,7 @@ public final class EndIslandStructures {
                     continue;
                 }
 
-                if (referencesAStartBeyond(level, chunk, chunkX, chunkZ, distance, flooded)) {
+                if (referencesAStartBeyond(chunk, chunkX, chunkZ, distance, flooded)) {
                     beyondTheScan.add(chunk.getPos());
                 }
             }
@@ -178,12 +178,12 @@ public final class EndIslandStructures {
     }
 
     private static boolean referencesAStartBeyond(
-            final LevelReader level,
             final ChunkAccess chunk,
             final int chunkX,
             final int chunkZ,
             final int distance,
             final boolean flooded) {
+        final MooredChunkReferences marks = (MooredChunkReferences) chunk;
         for (LongSet starts : chunk.getAllReferences().values()) {
             for (long start : starts) {
                 if (Math.abs(ChunkPos.getX(start) - chunkX) <= distance
@@ -191,31 +191,10 @@ public final class EndIslandStructures {
                     continue;
                 }
 
-                if (flooded) {
+                if (flooded
+                        || !marks.floodedend$referencesChecked()
+                        || marks.floodedend$isMooredReference(start)) {
                     return true;
-                }
-
-                if (chunk instanceof MooredChunkReferences marks
-                        && marks.floodedend$isMooredReference(start)) {
-                    return true;
-                }
-
-                final int startX = ChunkPos.getX(start);
-                final int startZ = ChunkPos.getZ(start);
-                if (level instanceof WorldGenRegion region && !region.hasChunk(startX, startZ)) {
-                    continue;
-                }
-
-                final ChunkAccess startChunk =
-                        level.getChunk(startX, startZ, ChunkStatus.STRUCTURE_STARTS, false);
-                if (startChunk == null) {
-                    continue;
-                }
-
-                for (StructureStart structure : startChunk.getAllStarts().values()) {
-                    if (structure.isValid() && hasMooredShip(structure)) {
-                        return true;
-                    }
                 }
             }
         }

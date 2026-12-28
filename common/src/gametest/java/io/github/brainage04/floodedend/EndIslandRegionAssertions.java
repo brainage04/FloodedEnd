@@ -13,6 +13,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.GenerationChunkHolder;
@@ -21,6 +22,7 @@ import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.StaticCache2D;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
@@ -29,9 +31,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.EmptyLevelChunk;
+import net.minecraft.world.level.chunk.ImposterProtoChunk;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.status.ChunkPyramid;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.status.ChunkStep;
+import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
+import net.minecraft.world.level.chunk.storage.SerializableChunkData;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -91,8 +98,7 @@ public final class EndIslandRegionAssertions {
 
     @ServerGameTest(maxTicks = 200)
     public static void dryRegionKeepsOutSavedMooredShipBeyondScan(final GameTestHelper helper) {
-        final ServerLevel end =
-                helper.getLevel().getServer().getLevel(net.minecraft.world.level.Level.END);
+        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         final RegistryAccess access = end.registryAccess();
         final Structure city =
                 access.lookupOrThrow(Registries.STRUCTURE)
@@ -118,14 +124,21 @@ public final class EndIslandRegionAssertions {
         final ChunkAccess islandChunk = end.getChunk(islandPos.x(), islandPos.z());
         final ChunkAccess writtenChunk = end.getChunk(writtenPos.x(), writtenPos.z());
         final ChunkAccess startChunk = end.getChunk(startPos.x(), startPos.z());
+        final Map<Structure, StructureStart> oldIslandStarts =
+                new HashMap<>(islandChunk.getAllStarts());
+        final Map<Structure, LongSet> oldIslandReferences = copyReferences(islandChunk);
         final Map<Structure, StructureStart> oldWrittenStarts =
                 new HashMap<>(writtenChunk.getAllStarts());
         final Map<Structure, LongSet> oldWrittenReferences = copyReferences(writtenChunk);
         final Map<Structure, StructureStart> oldStartStarts =
                 new HashMap<>(startChunk.getAllStarts());
         final Map<Structure, LongSet> oldStartReferences = copyReferences(startChunk);
+        islandChunk.setAllStarts(Map.of());
+        islandChunk.setAllReferences(Map.of());
+        writtenChunk.setAllStarts(Map.of());
+        writtenChunk.setAllReferences(Map.of());
         final BlockPos position =
-                new BlockPos(writtenPos.getMinBlockX() + 4, 54, writtenPos.getMinBlockZ() + 8);
+                new BlockPos(writtenPos.getMinBlockX(), 54, writtenPos.getMinBlockZ());
         final EndCityPieces.EndCityPiece piece =
                 new EndCityPieces.EndCityPiece(
                         end.getStructureTemplateManager(), "ship", position, Rotation.NONE, true);
@@ -138,7 +151,9 @@ public final class EndIslandRegionAssertions {
         final ChunkGenerator dry = EndPacks.generator(end, EndPacks.dry(end));
         final BlockPos islandOrigin =
                 new BlockPos(
-                        writtenPos.getMinBlockX() - 1, hull.minY() + 4, hull.getCenter().getZ());
+                        writtenPos.getMinBlockX() - 1,
+                        hull.minY() + 4,
+                        writtenPos.getMinBlockZ() + 8);
         try {
             ship.placeInWorld(
                     end,
@@ -150,45 +165,122 @@ public final class EndIslandRegionAssertions {
             startChunk.setStartForStructure(
                     city,
                     new StructureStart(city, startPos, 0, new PiecesContainer(List.of(piece))));
-            final WorldGenRegion referenceRegion =
-                    region(end, biome, writtenPos, step, writtenChunk, startPos, startChunk);
-            end.getChunkSource()
-                    .getGenerator()
-                    .createReferences(referenceRegion, end.structureManager(), writtenChunk);
-            final List<BlockState> hullBefore = hullStates(writtenChunk, hull);
-            int hullBlocks = 0;
-            for (final BlockState state : hullBefore) {
+            createReferences(
+                    end,
+                    end.getChunkSource().getGenerator(),
+                    writtenPos,
+                    writtenChunk,
+                    startPos,
+                    startChunk);
+            final CompoundTag saved = SerializableChunkData.copyOf(end, writtenChunk).write();
+            final ChunkAccess reloaded = reloadedChunk(end, writtenPos, saved.copy());
+            final CompoundTag legacyTag = saved.copy();
+            legacyTag
+                    .getCompound("structures")
+                    .ifPresent(structures -> structures.remove("FloodedEndMooredReferences"));
+            final ChunkAccess legacy = reloadedChunk(end, writtenPos, legacyTag);
+            final CompoundTag checkedEmptyTag = saved.copy();
+            checkedEmptyTag
+                    .getCompound("structures")
+                    .ifPresent(
+                            structures ->
+                                    structures.putLongArray(
+                                            "FloodedEndMooredReferences", new long[0]));
+            final ChunkAccess checkedEmpty = reloadedChunk(end, writtenPos, checkedEmptyTag);
+            for (final ChunkAccess written :
+                    List.of(
+                            reloaded,
+                            legacy,
+                            new ImposterProtoChunk((LevelChunk) reloaded, false))) {
+                final List<BlockState> hullBefore = hullStates(written, hull);
+                int hullBlocks = 0;
+                for (final BlockState state : hullBefore) {
+                    if (!state.isAir()) {
+                        hullBlocks++;
+                    }
+                }
+                helper.assertTrue(hullBlocks > 500, "the moored hull survived chunk reload");
+
+                final WorldGenRegion islandRegion =
+                        region(end, biome, islandPos, step, islandChunk, writtenPos, written);
+                island.place(islandRegion, dry, RandomSource.create(2), islandOrigin);
+
+                final List<BlockState> hullAfter = hullStates(written, hull);
+                final List<String> changed = new ArrayList<>();
+                for (int i = 0; i < hullBefore.size(); i++) {
+                    if (!hullBefore.get(i).equals(hullAfter.get(i))) {
+                        changed.add(hullBefore.get(i) + " became " + hullAfter.get(i));
+                    }
+                }
+                helper.assertTrue(
+                        changed.isEmpty(),
+                        "the dry region leaves the saved moored hull alone across the ninth chunk, but "
+                                + changed.size()
+                                + " blocks changed: "
+                                + changed.stream().limit(5).toList());
+            }
+            final List<BlockState> emptyBefore = hullStates(checkedEmpty, hull);
+            int mountedBlocks = 0;
+            for (final BlockState state : emptyBefore) {
                 if (!state.isAir()) {
-                    hullBlocks++;
+                    mountedBlocks++;
                 }
             }
-            helper.assertTrue(hullBlocks > 500, "the moored hull is in the written chunk");
-
-            final WorldGenRegion islandRegion =
-                    region(end, biome, islandPos, step, islandChunk, writtenPos, writtenChunk);
-            island.place(islandRegion, dry, RandomSource.create(2), islandOrigin);
-
-            final List<BlockState> hullAfter = hullStates(writtenChunk, hull);
-            final List<String> changed = new ArrayList<>();
-            for (int i = 0; i < hullBefore.size(); i++) {
-                if (!hullBefore.get(i).equals(hullAfter.get(i))) {
-                    changed.add(hullBefore.get(i) + " became " + hullAfter.get(i));
+            helper.assertTrue(mountedBlocks > 500, "the reloaded checked chunk holds the hull");
+            final WorldGenRegion emptyRegion =
+                    region(end, biome, islandPos, step, islandChunk, writtenPos, checkedEmpty);
+            island.place(emptyRegion, dry, RandomSource.create(2), islandOrigin);
+            final List<BlockState> emptyAfter = hullStates(checkedEmpty, hull);
+            int emptyChanges = 0;
+            for (int i = 0; i < emptyBefore.size(); i++) {
+                if (!emptyBefore.get(i).equals(emptyAfter.get(i))) {
+                    emptyChanges++;
                 }
             }
             helper.assertTrue(
-                    changed.isEmpty(),
-                    "the dry region leaves the saved moored hull alone across the ninth chunk, but "
-                            + changed.size()
-                            + " blocks changed: "
-                            + changed.stream().limit(5).toList());
+                    emptyChanges > 0,
+                    "a checked chunk with no moored reference still lets a dry island grow through it: changed="
+                            + emptyChanges);
         } finally {
             clear(end, hull.inflatedBy(14));
+            islandChunk.setAllStarts(oldIslandStarts);
+            islandChunk.setAllReferences(oldIslandReferences);
             writtenChunk.setAllStarts(oldWrittenStarts);
             writtenChunk.setAllReferences(oldWrittenReferences);
             startChunk.setAllStarts(oldStartStarts);
             startChunk.setAllReferences(oldStartReferences);
         }
         helper.succeed();
+    }
+
+    static void createReferences(
+            final ServerLevel end,
+            final ChunkGenerator generator,
+            final ChunkPos centerPos,
+            final ChunkAccess centerChunk,
+            final ChunkPos startPos,
+            final ChunkAccess startChunk) {
+        final Holder<Biome> biome =
+                end.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.THE_END);
+        final ChunkStep step = ChunkPyramid.GENERATION_PYRAMID.getStepTo(ChunkStatus.FEATURES);
+        generator.createReferences(
+                region(end, biome, centerPos, step, centerChunk, startPos, startChunk),
+                end.structureManager(),
+                centerChunk);
+    }
+
+    private static ChunkAccess reloadedChunk(
+            final ServerLevel end, final ChunkPos pos, final CompoundTag tag) {
+        tag.putString("Status", ChunkStatus.FEATURES.getName());
+        final SerializableChunkData data =
+                SerializableChunkData.parse(end, end.palettedContainerFactory(), tag);
+        final ProtoChunk proto =
+                data.read(
+                        end,
+                        end.getPoiManager(),
+                        new RegionStorageInfo("floodedend-test", Level.END, "chunk"),
+                        pos);
+        return new LevelChunk(end, proto, null);
     }
 
     private static WorldGenRegion region(

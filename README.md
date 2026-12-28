@@ -28,7 +28,7 @@ FloodedEnd is a server-side Fabric and NeoForge mod for Minecraft 26.3 that can 
 - `/datapack enable "<name>"` - enable a pack in an existing world or server, then restart it or reopen the world. **Flooded End** is `floodedend:flooded_end` on Fabric or `mod/floodedend:resourcepacks/flooded_end` on NeoForge, and **Drowned End** is `floodedend:drowned_end` or `mod/floodedend:resourcepacks/drowned_end`
 - `/datapack disable "<name>"` - disable a pack, then restart the server or reopen the world to bring new chunks back to the remaining pack, or to a dry End when neither pack is on
 
-A world that enabled the old `drowned` pack (`floodedend:drowned` or `mod/floodedend:resourcepacks/drowned`) switches to `drowned_end` automatically. Update any commands or scripts that name the old id.
+A world that enabled the old `drowned` pack (`floodedend:drowned` or `mod/floodedend:resourcepacks/drowned`) switches to `drowned_end` automatically. Update any commands or scripts that name the old id. A world that relied on the earlier always-on sea enables **Flooded End** and restarts to keep flooding new chunks.
 
 Selecting both packs gives Drowned End. Chunks already generated keep their blocks.
 

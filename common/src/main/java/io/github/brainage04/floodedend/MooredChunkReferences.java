@@ -10,7 +10,13 @@ public interface MooredChunkReferences {
 
     boolean floodedend$isMooredReference(long start);
 
+    boolean floodedend$referencesChecked();
+
+    void floodedend$setReferencesChecked();
+
     long[] floodedend$mooredReferences();
 
     void floodedend$setMooredReferences(long[] starts);
+
+    void floodedend$copyMooredReferences(MooredChunkReferences source);
 }

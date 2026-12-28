@@ -29,8 +29,8 @@ public abstract class ChunkGeneratorMixin {
         }
 
         final ChunkPos center = centerChunk.getPos();
-        final int minX = center.getMinBlockX();
-        final int minZ = center.getMinBlockZ();
+        final int maxX = center.getMaxBlockX();
+        final int maxZ = center.getMaxBlockZ();
         for (final LongSet references : centerChunk.getAllReferences().values()) {
             for (final long reference : references) {
                 final int startX = ChunkPos.getX(reference);
@@ -47,12 +47,20 @@ public abstract class ChunkGeneratorMixin {
 
                 for (final StructureStart start : startChunk.getAllStarts().values()) {
                     if (start.isValid()
-                            && start.getBoundingBox().intersects(minX, minZ, minX + 15, minZ + 15)
+                            && start.getBoundingBox()
+                                    .intersects(
+                                            center.getMinBlockX(),
+                                            center.getMinBlockZ(),
+                                            maxX,
+                                            maxZ)
                             && EndIslandStructures.hasMooredShip(start)) {
                         marks.floodedend$addMooredReference(reference);
                     }
                 }
             }
+        }
+        if (!centerChunk.getAllReferences().isEmpty()) {
+            marks.floodedend$setReferencesChecked();
         }
     }
 }

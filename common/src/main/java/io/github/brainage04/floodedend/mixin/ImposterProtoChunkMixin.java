@@ -22,6 +22,16 @@ public abstract class ImposterProtoChunkMixin implements MooredChunkReferences {
     }
 
     @Override
+    public boolean floodedend$referencesChecked() {
+        return ((MooredChunkReferences) this.wrapped).floodedend$referencesChecked();
+    }
+
+    @Override
+    public void floodedend$setReferencesChecked() {
+        ((MooredChunkReferences) this.wrapped).floodedend$setReferencesChecked();
+    }
+
+    @Override
     public long[] floodedend$mooredReferences() {
         return ((MooredChunkReferences) this.wrapped).floodedend$mooredReferences();
     }
@@ -29,5 +39,10 @@ public abstract class ImposterProtoChunkMixin implements MooredChunkReferences {
     @Override
     public void floodedend$setMooredReferences(final long[] starts) {
         ((MooredChunkReferences) this.wrapped).floodedend$setMooredReferences(starts);
+    }
+
+    @Override
+    public void floodedend$copyMooredReferences(final MooredChunkReferences source) {
+        ((MooredChunkReferences) this.wrapped).floodedend$copyMooredReferences(source);
     }
 }

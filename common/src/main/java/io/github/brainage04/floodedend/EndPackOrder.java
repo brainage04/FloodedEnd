@@ -71,10 +71,21 @@ public final class EndPackOrder {
             final List<T> packs, final Function<T, String> idOf) {
         final List<T> ordered = new ArrayList<>(packs);
         final int vanilla = indexOf(ordered, idOf, BuiltInPackSource.VANILLA_ID);
-        final int firstOcean = firstOcean(ordered, idOf);
-        if (firstOcean >= 0 && vanilla > firstOcean) {
-            final T vanillaPack = ordered.remove(vanilla);
-            ordered.add(firstOcean, vanillaPack);
+        if (vanilla >= 0) {
+            final List<T> moved = new ArrayList<>();
+            for (int index = 0; index < ordered.size(); ) {
+                final T pack = ordered.get(index);
+                final String id = idOf.apply(pack);
+                if (index < vanilla && (isFloodedEnd(id) || isDrownedEnd(id))) {
+                    moved.add(pack);
+                    ordered.remove(index);
+                } else {
+                    index++;
+                }
+            }
+
+            final int vanillaNow = indexOf(ordered, idOf, BuiltInPackSource.VANILLA_ID);
+            ordered.addAll(vanillaNow + 1, moved);
         }
 
         int flooded = -1;
@@ -101,17 +112,6 @@ public final class EndPackOrder {
             final List<T> packs, final Function<T, String> idOf, final String id) {
         for (int index = 0; index < packs.size(); index++) {
             if (idOf.apply(packs.get(index)).equals(id)) {
-                return index;
-            }
-        }
-
-        return -1;
-    }
-
-    private static <T> int firstOcean(final List<T> packs, final Function<T, String> idOf) {
-        for (int index = 0; index < packs.size(); index++) {
-            final String id = idOf.apply(packs.get(index));
-            if (isFloodedEnd(id) || isDrownedEnd(id)) {
                 return index;
             }
         }

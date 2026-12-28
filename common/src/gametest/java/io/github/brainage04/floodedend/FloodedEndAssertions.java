@@ -613,6 +613,46 @@ public final class FloodedEndAssertions {
                             && firstColumn.getBlock(expectedSurface + 1).isAir(),
                     "the fresh server first End column has its sea for " + enabled);
         }
+        final PackRepository orderRepo = EndPacks.repository(server);
+        final String other =
+                orderRepo.getAvailableIds().stream()
+                        .filter(
+                                id ->
+                                        !id.equals(BuiltInPackSource.VANILLA_ID)
+                                                && !EndPacks.isOceanPack(id))
+                        .findFirst()
+                        .orElseThrow(
+                                () ->
+                                        new AssertionError(
+                                                "another available data pack is needed for the order check"));
+        try {
+            final var orderClass = Class.forName("io.github.brainage04.floodedend.EndPackOrder");
+            final var normalize =
+                    orderClass.getMethod("drownedAfterFloodedIds", java.util.Collection.class);
+            for (final List<String> order :
+                    List.of(
+                            List.of(flooded, other, BuiltInPackSource.VANILLA_ID, drowned),
+                            List.of(drowned, other, BuiltInPackSource.VANILLA_ID, flooded))) {
+                final List<?> normalizedRaw = (List<?>) normalize.invoke(null, order);
+                final List<String> normalized =
+                        normalizedRaw.stream().map(String.class::cast).toList();
+                helper.assertTrue(
+                        normalized.indexOf(other) >= 0
+                                && normalized.indexOf(BuiltInPackSource.VANILLA_ID)
+                                        > normalized.indexOf(other),
+                        "an intervening pack stays before vanilla: order="
+                                + order
+                                + " normalized="
+                                + normalized);
+                helper.assertTrue(
+                        normalized.indexOf(BuiltInPackSource.VANILLA_ID)
+                                        < normalized.indexOf(flooded)
+                                && normalized.indexOf(flooded) < normalized.indexOf(drowned),
+                        "ocean packs follow vanilla with drowned last after an intervening pack");
+            }
+        } catch (final ReflectiveOperationException error) {
+            throw new AssertionError("the pack order normalizer is not callable", error);
+        }
         helper.succeed();
     }
 

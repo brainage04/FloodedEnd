@@ -11,6 +11,7 @@
     "EndCityPieceMixin",
     "EndIslandFeatureMixin",
     "ImposterProtoChunkMixin",
+    "LevelChunkMixin",
     "MinecraftServerMixin",
     "PackRepositoryMixin",
     "SerializableChunkDataMixin",
