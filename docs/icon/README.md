@@ -26,7 +26,7 @@ low at the right edge.
 
 **World.** The mod's own dedicated Fabric server, world `FloodProbe`
 (`level-name=FloodProbe`, `level-seed=1234567890`, `level-type=normal`), dimension
-`minecraft:the_end`. FloodedEnd's preset raises the End's sea level to 58, so the
+`minecraft:the_end`. FloodedEnd raises the End's sea level to 58, so the
 water surface sits at y=57. This is the world the mod generates in
 `fabric/run/server/FloodProbe`, copied byte-for-byte into the capture runtime as
 `runtime/saves/Flooded End`.

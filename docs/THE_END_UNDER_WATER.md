@@ -1,6 +1,7 @@
 # The End under water
 
-What FloodedEnd's ocean does, measured from generated worlds. Everything below was
+What FloodedEnd's ocean does, measured from generated worlds. The `flooded_end` pack uses sea level 58 and the
+`drowned_end` pack uses sea level 72. Both are off until a world selects one. Everything below was
 read back out of saved region files (`captures-floodedend/tools/region-readback.py` in the capture workspace) or out
 of a running dedicated server with a production client connected.
 
@@ -54,7 +55,7 @@ Run end to end at both sea levels, on a dedicated server with a production clien
 portal block was placed in the overworld and the player walked into it, which runs the same code path as a
 stronghold portal (`EndPortalBlock` builds the arrival platform and moves the player to the End's spawn point).
 
-### The shipped ocean (sea level 58)
+### The Flooded End data pack (sea level 58)
 
 | step | what was observed |
 | --- | --- |
@@ -151,7 +152,7 @@ carry complete 929-block ships.
 than full, and no column is shallower than 10 blocks. Seagrass and kelp are placed on the ocean floor, so two thirds
 of the End's water would grow plants 58 blocks below the surface where nobody can see them; the visible quarter is
 the shelf under the islands. It would also change the delivered world after its renders were shot, so the
-photographed world would stop matching the shipped one. Done properly, it is a separate change: a placed feature over
+photographed world would stop matching the flooded one. Done properly, it is a separate change: a placed feature over
 the End biomes restricted to columns with at most 12 blocks of water, using `minecraft:seagrass` and a kelp variant
 tall enough to reach into the light, with its own world regeneration and re-shoot.
 

@@ -13,10 +13,17 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// A world has one sea, and the pictures show both side by side in one world. The drowned End is a
-// dimension of its own there, whose settings differ from the drowned pack's in their name only.
+// A world has one sea, and the pictures show the seas side by side in one world. The flooded and
+// drowned Ends are dimensions of their own there, whose settings differ from the packs' in their
+// name only.
 @Mixin(EndOcean.class)
 abstract class EndOceanMixin {
+    @Unique
+    private static final ResourceKey<NoiseGeneratorSettings> FLOODED =
+            ResourceKey.create(
+                    Registries.NOISE_SETTINGS,
+                    Identifier.fromNamespaceAndPath("floodedend_pictures", "flooded_end"));
+
     @Unique
     private static final ResourceKey<NoiseGeneratorSettings> DROWNED =
             ResourceKey.create(
@@ -24,9 +31,10 @@ abstract class EndOceanMixin {
                     Identifier.fromNamespaceAndPath("floodedend_pictures", "drowned_end"));
 
     @Inject(method = "generatesFromEndSettings", at = @At("RETURN"), cancellable = true)
-    private static void generatesFromEndSettings$drowned(
+    private static void generatesFromEndSettings$flooded(
             final ChunkGenerator generator, final CallbackInfoReturnable<Boolean> cir) {
-        if (generator instanceof NoiseBasedChunkGenerator noise && noise.stable(DROWNED)) {
+        if (generator instanceof NoiseBasedChunkGenerator noise
+                && (noise.stable(FLOODED) || noise.stable(DROWNED))) {
             cir.setReturnValue(true);
         }
     }

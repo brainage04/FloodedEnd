@@ -7,63 +7,263 @@ import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.RegistrationInfo;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.WorldLoader;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.util.Util;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.level.DataPackConfig;
 import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.levelgen.WorldDimensions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.validation.DirectoryValidator;
 
 /**
- * The End as a player's world loads it, with and without the drowned pack. The GameTest world
- * itself turns every pack on, in an order that differs between the loaders.
+ * The End as a player's world loads it, with the packs they picked. The GameTest world itself turns
+ * every pack on, so these helpers build the same fresh pack repo a new world or a restart builds.
  */
 final class EndPacks {
     static final Identifier END_SETTINGS =
             Identifier.withDefaultNamespace("worldgen/noise_settings/end.json");
+    static final Identifier END_CITY =
+            Identifier.withDefaultNamespace("worldgen/structure/end_city.json");
 
     private EndPacks() {}
 
     /** The packs of a new world in which nothing was picked. */
     static PackRepository ofNewWorld(final MinecraftServer server) {
-        final PackRepository packs =
-                ServerPacksSource.createPackRepository(
-                        server.getWorldPath(LevelResource.DATAPACK_DIR),
-                        new DirectoryValidator(_ -> true));
+        final PackRepository packs = repository(server);
         MinecraftServer.configurePackRepository(packs, WorldDataConfiguration.DEFAULT, true, false);
         return packs;
     }
 
-    static Pack drownedPack(final PackRepository packs) {
-        return packs.getAvailablePacks().stream()
-                .filter(pack -> pack.getId().endsWith("drowned"))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("Minecraft must list the drowned pack"));
+    static PackRepository repository(final MinecraftServer server) {
+        final PackRepository packs =
+                ServerPacksSource.createPackRepository(
+                        server.getWorldPath(LevelResource.DATAPACK_DIR),
+                        new DirectoryValidator(_ -> true));
+        packs.reload();
+        return packs;
     }
 
-    static NoiseGeneratorSettings shipped(final ServerLevel end) {
+    private static boolean matches(final String id, final String name) {
+        if (FloodedEnd.FLOODED_PACK.equals(name)) {
+            return EndPackOrder.isFloodedEnd(id);
+        }
+
+        return EndPackOrder.isDrownedEnd(id);
+    }
+
+    static Pack pick(final PackRepository packs, final String name) {
+        return packs.getAvailablePacks().stream()
+                .filter(pack -> matches(pack.getId(), name))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Minecraft must list the " + name + " pack"));
+    }
+
+    static WorldDataConfiguration config(
+            final PackRepository packs, final List<String> enabled, final List<String> disabled) {
+        final List<String> enabledIds = new ArrayList<>();
+        enabledIds.add("vanilla");
+        for (final String name : enabled) {
+            enabledIds.add(pick(packs, name).getId());
+        }
+
+        final List<String> disabledIds = new ArrayList<>();
+        for (final String name : disabled) {
+            disabledIds.add(pick(packs, name).getId());
+        }
+
+        return new WorldDataConfiguration(
+                new DataPackConfig(enabledIds, disabledIds), FeatureFlags.DEFAULT_FLAGS);
+    }
+
+    /** Picks the named packs the way world creation and {@code /datapack enable} do. */
+    static PackRepository chosen(
+            final MinecraftServer server,
+            final boolean existingWorld,
+            final List<String> enabled,
+            final List<String> disabled) {
+        final PackRepository packs = repository(server);
+        return chosen(packs, config(packs, enabled, disabled), !existingWorld);
+    }
+
+    static PackRepository chosen(
+            final PackRepository packs,
+            final WorldDataConfiguration config,
+            final boolean initMode) {
+        MinecraftServer.configurePackRepository(packs, config, initMode, false);
+        return packs;
+    }
+
+    static PackRepository withSelection(
+            final MinecraftServer server, final List<String> enabled, final List<String> disabled) {
+        return chosen(server, false, enabled, disabled);
+    }
+
+    static PackRepository both(final MinecraftServer server, final List<String> order) {
+        return withSelection(server, order, List.of());
+    }
+
+    static PackRepository disabled(final MinecraftServer server) {
+        return withSelection(
+                server, List.of(), List.of(FloodedEnd.FLOODED_PACK, FloodedEnd.DROWNED_PACK));
+    }
+
+    static String legacyDrownedId(final PackRepository packs) {
+        final String current = pick(packs, FloodedEnd.DROWNED_PACK).getId();
+        return current.substring(0, current.length() - FloodedEnd.DROWNED_PACK.length())
+                + "drowned";
+    }
+
+    static NoiseGeneratorSettings flooded(final ServerLevel end) {
+        return settings(
+                end, withSelection(end.getServer(), List.of(FloodedEnd.FLOODED_PACK), List.of()));
+    }
+
+    static NoiseGeneratorSettings drowned(final ServerLevel end) {
+        return settings(
+                end, withSelection(end.getServer(), List.of(FloodedEnd.DROWNED_PACK), List.of()));
+    }
+
+    static NoiseGeneratorSettings dry(final ServerLevel end) {
         return settings(end, ofNewWorld(end.getServer()));
     }
 
-    /** Picks the pack the way {@code /datapack enable} and the world creation screen do. */
-    static NoiseGeneratorSettings drowned(final ServerLevel end) {
-        final PackRepository packs = ofNewWorld(end.getServer());
-        final Pack drowned = drownedPack(packs);
-        final List<Pack> selected = new ArrayList<>(packs.getSelectedPacks());
-        drowned.getDefaultPosition().insert(selected, drowned, Pack::selectionConfig, false);
-        packs.setSelected(selected.stream().map(Pack::getId).toList());
-        return settings(end, packs);
+    static NoiseGeneratorSettings settings(final ServerLevel end, final PackRepository packs) {
+        return readSettings(end, packs);
+    }
+
+    static Structure endCity(final ServerLevel end, final PackRepository packs) {
+        try (var files =
+                        new MultiPackResourceManager(
+                                PackType.SERVER_DATA, packs.openAllSelected());
+                Reader reader = files.openAsReader(END_CITY)) {
+            return Structure.DIRECT_CODEC
+                    .parse(
+                            RegistryOps.create(JsonOps.INSTANCE, end.registryAccess()),
+                            JsonParser.parseReader(reader))
+                    .getOrThrow(error -> new AssertionError("the End city decodes: " + error));
+        } catch (final IOException error) {
+            throw new AssertionError("could not read " + END_CITY, error);
+        }
+    }
+
+    static NoiseGeneratorSettings readSettings(final ServerLevel end, final PackRepository packs) {
+        try (var files =
+                        new MultiPackResourceManager(
+                                PackType.SERVER_DATA, packs.openAllSelected());
+                Reader reader = files.openAsReader(END_SETTINGS)) {
+            return NoiseGeneratorSettings.DIRECT_CODEC
+                    .parse(
+                            RegistryOps.create(JsonOps.INSTANCE, end.registryAccess()),
+                            JsonParser.parseReader(reader))
+                    .getOrThrow(error -> new AssertionError("the End's settings decode: " + error));
+        } catch (final IOException error) {
+            throw new AssertionError("could not read " + END_SETTINGS, error);
+        }
+    }
+
+    /**
+     * Loads a world's registries through the same {@link WorldLoader} path a new world or an
+     * existing world's restart takes, before any chunk of it generates.
+     */
+    static LoadedEnd load(
+            final MinecraftServer server,
+            final List<String> enabled,
+            final List<String> disabled,
+            final boolean existingWorld) {
+        final PackRepository packs = repository(server);
+        final WorldDataConfiguration config = config(packs, enabled, disabled);
+        return load(server, packs, config, !existingWorld);
+    }
+
+    static LoadedEnd load(
+            final MinecraftServer server,
+            final PackRepository packs,
+            final WorldDataConfiguration config,
+            final boolean initMode) {
+        final WorldLoader.PackConfig packConfig =
+                new WorldLoader.PackConfig(packs, config, false, initMode);
+        final WorldLoader.InitConfig initConfig =
+                new WorldLoader.InitConfig(
+                        packConfig,
+                        Commands.CommandSelection.DEDICATED,
+                        LevelBasedPermissionSet.OWNER);
+        final CompletableFuture<LoadedEnd> future =
+                Util.blockUntilDone(
+                        mainExecutor ->
+                                WorldLoader.load(
+                                        initConfig,
+                                        context -> {
+                                            final WorldDimensions dimensions =
+                                                    context.datapackWorldRegistries()
+                                                            .lookupOrThrow(Registries.WORLD_PRESET)
+                                                            .getOrThrow(WorldPresets.NORMAL)
+                                                            .value()
+                                                            .createWorldDimensions();
+                                            return new WorldLoader.DataLoadOutput<>(
+                                                    new LoadedEnd(
+                                                            dimensions,
+                                                            context.datapackWorldRegistries()),
+                                                    context.datapackDimensions());
+                                        },
+                                        (resources, managers, registries, cookie) -> {
+                                            resources.close();
+                                            return cookie;
+                                        },
+                                        Util.backgroundExecutor(),
+                                        mainExecutor));
+        return future.join();
+    }
+
+    record LoadedEnd(WorldDimensions dimensions, HolderLookup.Provider worldgen) {
+        ChunkGenerator endGenerator() {
+            return this.dimensions.dimensions().get(LevelStem.END).generator();
+        }
+
+        Structure endCity() {
+            return this.worldgen
+                    .lookupOrThrow(Registries.STRUCTURE)
+                    .getOrThrow(
+                            ResourceKey.create(
+                                    Registries.STRUCTURE,
+                                    Identifier.withDefaultNamespace("end_city")))
+                    .value();
+        }
+
+        NoiseGeneratorSettings endSettings() {
+            return ((NoiseBasedChunkGenerator) this.endGenerator()).generatorSettings().value();
+        }
+    }
+
+    static NoiseBasedChunkGenerator generator(
+            final ServerLevel end, final NoiseGeneratorSettings settings) {
+        return new NoiseBasedChunkGenerator(
+                end.getChunkSource().getGenerator().getBiomeSource(),
+                new MappedRegistry<>(Registries.NOISE_SETTINGS, Lifecycle.stable())
+                        .register(NoiseGeneratorSettings.END, settings, RegistrationInfo.BUILT_IN));
     }
 
     @SuppressWarnings("deprecation") // deprecated-api: the constructor needs this field too
@@ -81,29 +281,5 @@ final class EndPacks {
                 settings.aquifers(),
                 settings.useLegacyRandomSource(),
                 settings.debugFunctions());
-    }
-
-    static NoiseBasedChunkGenerator generator(
-            final ServerLevel end, final NoiseGeneratorSettings settings) {
-        return new NoiseBasedChunkGenerator(
-                end.getChunkSource().getGenerator().getBiomeSource(),
-                new MappedRegistry<>(Registries.NOISE_SETTINGS, Lifecycle.stable())
-                        .register(NoiseGeneratorSettings.END, settings, RegistrationInfo.BUILT_IN));
-    }
-
-    private static NoiseGeneratorSettings settings(
-            final ServerLevel end, final PackRepository packs) {
-        try (var files =
-                        new MultiPackResourceManager(
-                                PackType.SERVER_DATA, packs.openAllSelected());
-                Reader reader = files.openAsReader(END_SETTINGS)) {
-            return NoiseGeneratorSettings.DIRECT_CODEC
-                    .parse(
-                            RegistryOps.create(JsonOps.INSTANCE, end.registryAccess()),
-                            JsonParser.parseReader(reader))
-                    .getOrThrow(error -> new AssertionError("the End's settings decode: " + error));
-        } catch (final IOException error) {
-            throw new AssertionError("could not read " + END_SETTINGS, error);
-        }
     }
 }

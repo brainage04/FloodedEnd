@@ -132,13 +132,13 @@ public final class FloodedEndGenerationAssertions {
     }
 
     /**
-     * FloodedEnd and its drowned pack each ship a whole copy of vanilla's {@code minecraft:end}
-     * noise settings. They must differ from the vanilla data pack's copy in the fluid and the sea
-     * level only, so a Minecraft update that changes the End's terrain fails here instead of being
-     * silently overridden.
+     * Each pack ships a whole copy of vanilla's {@code minecraft:end} noise settings. They must
+     * differ from the vanilla data pack's copy in the fluid and the sea level only, and a world
+     * without a pack must use vanilla's copy untouched, so a Minecraft update that changes the
+     * End's terrain fails here instead of being silently overridden.
      */
     @ServerGameTest(maxTicks = 100)
-    public static void assertShippedEndSettingsFollowVanilla(final GameTestHelper helper) {
+    public static void assertPackEndSettingsFollowVanilla(final GameTestHelper helper) {
         final MinecraftServer server = helper.getLevel().getServer();
         final ServerLevel end = server.getLevel(Level.END);
         final RegistryOps<JsonElement> ops =
@@ -166,15 +166,25 @@ public final class FloodedEndGenerationAssertions {
             throw new AssertionError("could not read vanilla's End settings", error);
         }
         final JsonObject expected = encode(ops, vanilla);
-        final JsonObject shipped = encode(ops, EndPacks.shipped(end));
+        final JsonObject dry = encode(ops, EndPacks.dry(end));
+        final JsonObject flooded = encode(ops, EndPacks.flooded(end));
+        final JsonObject drowned = encode(ops, EndPacks.drowned(end));
         helper.assertValueEqual(
-                changedFields(expected, shipped),
+                changedFields(expected, dry),
+                List.of(),
+                "a world with neither pack keeps vanilla's End settings exactly");
+        helper.assertValueEqual(
+                changedFields(expected, flooded),
                 List.of("default_fluid", "sea_level"),
-                "the mod's End settings differ from vanilla's in the fluid and the sea level only");
+                "the flooded pack changes vanilla's fluid and sea level only");
         helper.assertValueEqual(
-                changedFields(shipped, encode(ops, EndPacks.drowned(end))),
+                changedFields(flooded, drowned),
                 List.of("sea_level"),
-                "the drowned pack raises the sea and changes nothing else");
+                "the drowned pack raises the flooded sea and changes nothing else");
+        helper.assertValueEqual(
+                changedFields(expected, drowned),
+                List.of("default_fluid", "sea_level"),
+                "the drowned pack changes vanilla's fluid and sea level only");
         helper.succeed();
     }
 

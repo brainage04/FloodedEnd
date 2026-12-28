@@ -1,22 +1,20 @@
 # FloodedEnd
 
-FloodedEnd is a server-side Fabric and NeoForge mod for Minecraft 26.3 that puts the ocean back into the End.
+FloodedEnd is a server-side Fabric and NeoForge mod for Minecraft 26.3 that can put an ocean back into the End.
 
 ## Features
 
-- **The End's ocean**: `minecraft:end` generates with water as its default fluid and a global End sea level of 58, so every basin, hollow and gap between the islands floods while the main island and the outer islands rise out of open water, with terrain unchanged
-- **Sea level 58**: the main island's ground around the exit portal sits between y=59 and y=63, so a water surface at y=57 keeps the island, exit portal and obsidian pillars dry while the slopes, hollows and surrounding void flood
+- **Off by default**: a world that enables neither data pack keeps vanilla's dry End, End cities and ship placement
+- **Flooded End**: the `flooded_end` data pack raises the End's sea level to 58, flooding the basins, hollows and gaps between the islands while the main island, exit portal and obsidian pillars stay dry
+- **Drowned End**: the `drowned_end` data pack raises the sea to level 72, covering the main island and arrival platform
+- **End cities and ships**: either pack gives End cities their moored ships on the water. An island that reaches a moored ship stops at the ship's bounding box so the ship stays whole
+- **Other sea levels**: a data pack that changes the End's sea level moors its ships at that waterline, and a dry End keeps vanilla's ship placement
+- **Which dimensions**: only a dimension that generates from the `minecraft:end` noise settings (the End and data pack dimensions reusing them) is changed
+- **Existing chunks**: a pack fills only End chunks generated while it is on, so chunks from before the pack stay dry or keep their water, and where a flooded chunk meets a dry one the water stands as a wall until a block beside it is updated
+- **Existing End cities**: cities generated without a pack keep their ships in the sky
+- **Removing a pack or the mod**: water stays in chunks generated while it was on and later chunks are dry
 - **Vanilla clients**: a vanilla client needs nothing for a server that runs FloodedEnd, because the mod ships world generation data and the client renders plain vanilla water
-- **Singleplayer**: install FloodedEnd on the client too, because a singleplayer world runs in an integrated server. End chunks generated with it keep their water after the mod is removed
-- **End cities and their ships**: FloodedEnd generates its own `floodedend:end_city` from vanilla's templates and lowers each ship onto the sea, leaving it in the sky if no suitable mooring is found nearby
-- **Whole ships**: an End island that reaches a moored ship stops at the ship's bounding box, so the ship stays whole, and an island overlapping an empty corner of that box is cut off straight there too
-- **Drowned End**: an optional data pack in the mod raises the sea to level 72, above the main island and arrival platform. It is off by default. Pick **Drowned End** under **More > Data Packs** when you create a world, or see [An existing world or a server](#an-existing-world-or-a-server)
-- **Other sea levels**: a data pack that changes the End's sea level moors its ships at that waterline, and a dry End keeps vanilla's ship placement exactly
-- **Which dimensions**: only a dimension that generates from the `minecraft:end` noise settings (the End and data pack dimensions reusing them) is changed, and End cities elsewhere, such as in a Single Biome world set to an End biome, generate as in vanilla
-- **Old End chunks**: End chunks generated before the mod was installed stay dry, and where a new flooded chunk meets an old one the water stands as a wall at the chunk border, flowing into the dry chunk when a block next to it is updated
-- **Old End cities**: End cities positioned before the mod was installed keep their ships in the sky, which can also appear over newly flooded chunks up to about 300 blocks beyond the End explored before the install
-- **Removing the mod**: water stays in chunks generated while it was installed and later chunks are dry
-- **New worlds**: for a fully flooded End, install the mod in a new world or in a world whose End has not been explored
+- **Singleplayer**: install FloodedEnd on the client too, because a singleplayer world runs in an integrated server
 
 ## Requirements
 
@@ -24,23 +22,19 @@ FloodedEnd is a server-side Fabric and NeoForge mod for Minecraft 26.3 that puts
 - Java 25+
 - Fabric Loader 0.19.5+ w/ [Fabric API](https://modrinth.com/mod/fabric-api) or NeoForge 26.3.0.99+
 
-## An existing world or a server
+## Commands
 
-The drowned sea fills only End chunks that are generated while the pack is on.
+- Pick **Flooded End** or **Drowned End** under **More > Data Packs** when you create a world
+- `/datapack enable "<name>"` - enable a pack in an existing world or server, then restart it or reopen the world. **Flooded End** is `floodedend:flooded_end` on Fabric or `mod/floodedend:resourcepacks/flooded_end` on NeoForge, and **Drowned End** is `floodedend:drowned_end` or `mod/floodedend:resourcepacks/drowned_end`
+- `/datapack disable "<name>"` - bring new chunks back to the remaining pack, or to a dry End when neither pack is on
 
-1. Run `/datapack list available` and find **Drowned End**: `floodedend:drowned` on Fabric, `mod/floodedend:resourcepacks/drowned` on NeoForge.
-2. Run `/datapack enable "<name>"`.
-3. Restart the server, or leave the world and open it again.
-
-`/datapack disable "<name>"` and a restart bring sea level 58 back for new chunks.
+Selecting both packs gives Drowned End. Chunks already generated keep their blocks.
 
 ## Compatibility
 
 Other data packs that replace `minecraft:end` noise settings or `minecraft:end_city` can override FloodedEnd's generation.
 
 FloodedEnd gives `minecraft:end_city` its own structure type, `floodedend:end_city`, so mods that change End cities through a mixin into vanilla's `EndCityStructure` no longer affect them. When two mods or data packs replace the same file, the one loaded last wins.
-
-One world generated on Minecraft 26.2 has a lone bow of an End ship standing in the sea at (-1728, 54, 45). Its cause is unknown, and the [Underwater End notes](docs/THE_END_UNDER_WATER.md#a-lone-bow-in-a-262-world) describe it.
 
 ## Credits
 

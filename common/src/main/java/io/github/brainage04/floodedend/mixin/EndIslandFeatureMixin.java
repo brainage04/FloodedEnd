@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import io.github.brainage04.floodedend.EndIslandStructures;
+import io.github.brainage04.floodedend.EndOcean;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LevelWriter;
@@ -19,7 +20,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Keeps a small End island out of the structures already placed around its chunk, the moored ships
- * included. See {@link EndIslandStructures} for why the island can reach them at all.
+ * included. A dry End has no moored ships, so it keeps vanilla's free island growth. See {@link
+ * EndIslandStructures} for why the island can reach the structures at all.
  */
 @Mixin(EndIslandFeature.class)
 public class EndIslandFeatureMixin {
@@ -31,7 +33,9 @@ public class EndIslandFeatureMixin {
             final BlockPos origin,
             final CallbackInfoReturnable<Boolean> cir,
             @Share("keepOut") final LocalRef<EndIslandStructures.KeepOut> keepOut) {
-        keepOut.set(EndIslandStructures.keepOut(level, origin));
+        if (EndOcean.of(generator).flooded()) {
+            keepOut.set(EndIslandStructures.keepOut(level, origin));
+        }
     }
 
     @WrapOperation(
@@ -48,7 +52,8 @@ public class EndIslandFeatureMixin {
             final BlockState state,
             final Operation<Void> original,
             @Share("keepOut") final LocalRef<EndIslandStructures.KeepOut> keepOut) {
-        if (!keepOut.get().blocks(pos)) {
+        final EndIslandStructures.KeepOut structures = keepOut.get();
+        if (structures == null || !structures.blocks(pos)) {
             original.call(feature, writer, pos, state);
         }
     }

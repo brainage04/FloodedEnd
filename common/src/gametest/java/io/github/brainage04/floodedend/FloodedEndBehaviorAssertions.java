@@ -50,7 +50,7 @@ public final class FloodedEndBehaviorAssertions {
     private FloodedEndBehaviorAssertions() {}
 
     /**
-     * The shipped sea level must leave the main island dry. Measures the generated ground (the top
+     * The flooded sea level must leave the main island dry. Measures the generated ground (the top
      * non-fluid block) within 40 blocks of the exit portal for this test world's seed and for the
      * seed {@code THE_END_UNDER_WATER.md} was measured with, straight from the End's noise, and
      * logs the numbers the documentation quotes.
@@ -59,7 +59,7 @@ public final class FloodedEndBehaviorAssertions {
     public static void assertMainIslandStaysAboveTheWater(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         helper.assertTrue(end != null, "the End is loaded");
-        final var generator = EndPacks.generator(end, EndPacks.shipped(end));
+        final var generator = EndPacks.generator(end, EndPacks.flooded(end));
         final EndOcean ocean = EndOcean.of(generator);
         helper.assertTrue(ocean.flooded(), "the End generates its ocean");
         for (long seed : new long[] {end.getSeed(), DOCUMENTED_SEED}) {
@@ -114,8 +114,8 @@ public final class FloodedEndBehaviorAssertions {
     @ServerGameTest(maxTicks = 100)
     public static void assertShipsMoorAtBothWaterlines(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
-        final var generator = EndPacks.generator(end, EndPacks.shipped(end));
-        final EndOcean shipped = EndOcean.of(generator);
+        final var generator = EndPacks.generator(end, EndPacks.flooded(end));
+        final EndOcean flooded = EndOcean.of(generator);
         final EndOcean drowned = EndOcean.of(EndPacks.generator(end, EndPacks.drowned(end)));
         final RandomState randomState = end.getChunkSource().randomState();
         final Structure.GenerationContext context =
@@ -132,7 +132,7 @@ public final class FloodedEndBehaviorAssertions {
                         end,
                         biome -> true);
         for (Rotation rotation : Rotation.values()) {
-            for (final EndOcean ocean : List.of(shipped, drowned)) {
+            for (final EndOcean ocean : List.of(flooded, drowned)) {
                 final var ship =
                         new EndCityPieces.EndCityPiece(
                                 end.getStructureTemplateManager(),
@@ -167,7 +167,7 @@ public final class FloodedEndBehaviorAssertions {
                         Rotation.NONE,
                         true);
         final BlockPos position = outside.templatePosition();
-        EndShipMooring.moor(context, List.<StructurePiece>of(outside), shipped);
+        EndShipMooring.moor(context, List.<StructurePiece>of(outside), flooded);
         helper.assertValueEqual(
                 outside.templatePosition(),
                 position,
@@ -185,7 +185,7 @@ public final class FloodedEndBehaviorAssertions {
                 List.<StructurePiece>of(aboveBuildHeight),
                 EndOcean.of(
                         EndPacks.generator(
-                                end, EndPacks.withSeaLevel(EndPacks.shipped(end), 250))));
+                                end, EndPacks.withSeaLevel(EndPacks.flooded(end), 250))));
         helper.assertValueEqual(
                 aboveBuildHeight.templatePosition(),
                 skyPosition,
@@ -213,7 +213,7 @@ public final class FloodedEndBehaviorAssertions {
                                 new BlockPos(x, 120, 0),
                                 rotation,
                                 true);
-                EndShipMooring.moor(coast, List.of(ship), shipped);
+                EndShipMooring.moor(coast, List.of(ship), flooded);
                 final var hull = ship.getBoundingBox();
                 if (hull.minY() != 54) {
                     continue;
@@ -324,6 +324,21 @@ public final class FloodedEndBehaviorAssertions {
     @ServerGameTest(maxTicks = 100)
     public static void assertSmallEndIslandsKeepOutOfShips(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+        assertIslandAgainstShip(helper, end, end.getChunkSource().getGenerator(), true);
+    }
+
+    /** A dry End has no moored ships, so its small islands keep vanilla's free growth. */
+    @ServerGameTest(maxTicks = 100)
+    public static void assertDryEndIslandsGrowThroughStructures(final GameTestHelper helper) {
+        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+        assertIslandAgainstShip(helper, end, EndPacks.generator(end, EndPacks.dry(end)), false);
+    }
+
+    private static void assertIslandAgainstShip(
+            final GameTestHelper helper,
+            final ServerLevel end,
+            final ChunkGenerator generator,
+            final boolean keptOut) {
         final RegistryAccess access = end.registryAccess();
         final Structure city = cityStructure(access);
         final Feature island = islandFeature(access);
@@ -362,8 +377,7 @@ public final class FloodedEndBehaviorAssertions {
                     hullBlocks > 500, "the ship template is in the world before the island runs");
             final int endStoneBefore = endStoneOutside(end, islandOrigin, hull);
 
-            island.place(
-                    end, end.getChunkSource().getGenerator(), RandomSource.create(2), islandOrigin);
+            island.place(end, generator, RandomSource.create(2), islandOrigin);
 
             final List<BlockState> hullAfter = hullStates(end, hull);
             final List<String> changed = new ArrayList<>();
@@ -372,12 +386,18 @@ public final class FloodedEndBehaviorAssertions {
                     changed.add(hullBefore.get(i) + " became " + hullAfter.get(i));
                 }
             }
-            helper.assertTrue(
-                    changed.isEmpty(),
-                    "the island places no block inside the ship, but "
-                            + changed.size()
-                            + " did change: "
-                            + changed.stream().limit(5).toList());
+            if (keptOut) {
+                helper.assertTrue(
+                        changed.isEmpty(),
+                        "the island places no block inside the ship, but "
+                                + changed.size()
+                                + " did change: "
+                                + changed.stream().limit(5).toList());
+            } else {
+                helper.assertTrue(
+                        !changed.isEmpty(),
+                        "a dry End's small island grows through the ship as in vanilla");
+            }
             helper.assertTrue(
                     endStoneOutside(end, islandOrigin, hull) > endStoneBefore,
                     "the island still places its end stone outside the ship");

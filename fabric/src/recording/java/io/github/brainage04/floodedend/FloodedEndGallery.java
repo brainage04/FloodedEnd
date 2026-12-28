@@ -32,17 +32,14 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
-/**
- * Takes the store pictures: the main island and an End city, without the mod, with its sea and with
- * Drowned End.
- */
+/** Takes the store pictures: the main island and an End city, dry, flooded and drowned. */
 @SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
 public final class FloodedEndGallery implements FabricClientGameTest {
-    /** The same End without the mod, with its sea, and with the sea of its drowned pack. */
+    /** The same End without the flood, flooded, and drowned. */
     private static final List<End> ENDS =
             List.of(
                     new End("vanilla", dimension("dry_end"), false),
-                    new End("flooded", Level.END, true),
+                    new End("flooded", dimension("flooded_end"), true),
                     new End("drowned", dimension("drowned_end"), true));
 
     private static final GalleryView START = new GalleryView(104.5D, 93.0D, 0.5D, 0.0F, 0.0F);
