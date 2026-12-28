@@ -327,7 +327,15 @@ public final class FloodedEndBehaviorAssertions {
     public static void assertSmallEndIslandsKeepOutOfShips(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         assertIslandAgainstShip(
-                helper, end, end.getChunkSource().getGenerator(), true, 150, false, 0, false);
+                helper,
+                end,
+                end.getChunkSource().getGenerator(),
+                true,
+                150,
+                false,
+                0,
+                false,
+                false);
         helper.succeed();
     }
 
@@ -342,6 +350,7 @@ public final class FloodedEndBehaviorAssertions {
                 80,
                 false,
                 0,
+                false,
                 false);
         helper.succeed();
     }
@@ -351,11 +360,14 @@ public final class FloodedEndBehaviorAssertions {
             final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         final ChunkGenerator dry = EndPacks.generator(end, EndPacks.dry(end));
-        assertIslandAgainstShip(helper, end, dry, true, 54, true, 0, false);
-        assertIslandAgainstShip(helper, end, dry, true, 68, false, 0, false);
+        assertIslandAgainstShip(helper, end, dry, true, 54, true, 0, false, false);
+        assertIslandAgainstShip(helper, end, dry, true, 68, false, 0, false, false);
         // A custom sea level 64 puts an older unmarked ship's keel at y=60, in water.
-        assertIslandAgainstShip(helper, end, dry, true, 60, false, 0, true);
-        assertIslandAgainstShip(helper, end, dry, true, 0, false, 80, true);
+        assertIslandAgainstShip(helper, end, dry, true, 60, false, 0, true, false);
+        // An unmarked ship at y=80 is only legacy if flood water remains at its keel.
+        assertIslandAgainstShip(helper, end, dry, true, 80, false, 0, true, true);
+        assertIslandAgainstShip(helper, end, dry, false, 80, false, 0, true, false);
+        assertIslandAgainstShip(helper, end, dry, true, 0, false, 80, true, false);
         helper.succeed();
     }
 
@@ -367,7 +379,8 @@ public final class FloodedEndBehaviorAssertions {
             final int shipY,
             final boolean reloadAfterStart,
             final int moorSeaLevel,
-            final boolean serializeStart) {
+            final boolean serializeStart,
+            final boolean keelWater) {
         final RegistryAccess access = end.registryAccess();
         final Structure city = cityStructure(access);
         final Feature island = islandFeature(access);
@@ -420,8 +433,16 @@ public final class FloodedEndBehaviorAssertions {
         // At the hull's edge, so part of the island lands outside the ship and part inside it.
         final BlockPos islandOrigin =
                 new BlockPos(hull.minX() + 2, hull.minY() + 4, hull.getCenter().getZ());
+        final BlockPos waterPos =
+                keelWater
+                        ? new BlockPos(
+                                chunkPos.getMinBlockX(), hull.minY(), chunkPos.getMinBlockZ())
+                        : null;
         try {
             ship.placeInWorld(end, position, position, settings, RandomSource.create(1), 2);
+            if (waterPos != null) {
+                end.setBlock(waterPos, Blocks.WATER.defaultBlockState(), 2);
+            }
             chunk.setStartForStructure(
                     city,
                     new StructureStart(city, chunkPos, 0, new PiecesContainer(List.of(piece))));
@@ -468,6 +489,9 @@ public final class FloodedEndBehaviorAssertions {
                     "the island still places its end stone outside the ship");
         } finally {
             clear(end, hull.inflatedBy(14));
+            if (waterPos != null) {
+                end.setBlock(waterPos, Blocks.AIR.defaultBlockState(), 2);
+            }
             chunk.setAllStarts(previousStarts);
         }
     }

@@ -12,6 +12,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -123,10 +124,13 @@ public final class EndIslandStructures {
      * referenced start chunks are still inside the generation region, so a legacy moored ship can
      * be recorded before an island reaches the chunk. The result is saved with the chunk.
      */
-    @SuppressWarnings("deprecation") // deprecated-api: WorldGenRegion.hasChunk is the only presence check for served chunks (LevelReader.java:33-34)
+    @SuppressWarnings(
+            "deprecation") // deprecated-api: WorldGenRegion.hasChunk is the only presence check for
+    // served chunks (LevelReader.java:33-34)
     public static void resolveLegacyReferences(
-            final WorldGenRegion region, final ChunkAccess chunk) {
-        if (!(chunk instanceof MooredChunkReferences marks)
+            final WorldGenRegion region, final ChunkAccess chunk, final ChunkGenerator generator) {
+        if (!EndOcean.isEndGenerator(generator)
+                || !(chunk instanceof MooredChunkReferences marks)
                 || marks.floodedend$referencesChecked()) {
             return;
         }

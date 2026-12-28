@@ -205,7 +205,8 @@ public final class EndIslandRegionAssertions {
                             preTerrain,
                             startPos,
                             startChunk);
-            EndIslandStructures.resolveLegacyReferences(preTerrainRegion, preTerrain);
+            EndIslandStructures.resolveLegacyReferences(
+                    preTerrainRegion, preTerrain, end.getChunkSource().getGenerator());
             final MooredChunkReferences preTerrainMarks = (MooredChunkReferences) preTerrain;
             helper.assertTrue(
                     preTerrainMarks.floodedend$referencesChecked()
