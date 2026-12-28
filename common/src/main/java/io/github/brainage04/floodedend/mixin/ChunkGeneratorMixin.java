@@ -1,8 +1,12 @@
 package io.github.brainage04.floodedend.mixin;
 
 import io.github.brainage04.floodedend.EndIslandStructures;
+import io.github.brainage04.floodedend.EndOcean;
 import io.github.brainage04.floodedend.MooredChunkReferences;
 import it.unimi.dsi.fastutil.longs.LongSet;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
@@ -10,6 +14,7 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -24,10 +29,18 @@ public abstract class ChunkGeneratorMixin {
             final StructureManager structureManager,
             final ChunkAccess centerChunk,
             final CallbackInfo ci) {
-        if (!(centerChunk instanceof MooredChunkReferences marks)) {
+        if (!EndOcean.isEndGenerator((ChunkGenerator) (Object) this)) {
             return;
         }
 
+        final MooredChunkReferences marks = (MooredChunkReferences) centerChunk;
+        final Structure endCity =
+                level.registryAccess()
+                        .lookupOrThrow(Registries.STRUCTURE)
+                        .getValue(
+                                ResourceKey.create(
+                                        Registries.STRUCTURE,
+                                        Identifier.withDefaultNamespace("end_city")));
         final ChunkPos center = centerChunk.getPos();
         final int maxX = center.getMaxBlockX();
         final int maxZ = center.getMaxBlockZ();
@@ -46,7 +59,8 @@ public abstract class ChunkGeneratorMixin {
                 }
 
                 for (final StructureStart start : startChunk.getAllStarts().values()) {
-                    if (start.isValid()
+                    if (start.getStructure() == endCity
+                            && start.isValid()
                             && start.getBoundingBox()
                                     .intersects(
                                             center.getMinBlockX(),

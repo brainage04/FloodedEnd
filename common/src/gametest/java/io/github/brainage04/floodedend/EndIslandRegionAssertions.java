@@ -180,14 +180,16 @@ public final class EndIslandRegionAssertions {
                             .map(references -> references.length > 0)
                             .orElse(false),
                     "the saved chunk records its moored reference");
-            final ChunkAccess reloaded = reloadedChunk(end, writtenPos, saved.copy());
-            removeWater((LevelChunk) reloaded, end);
+            final ChunkAccess protoRestored = reloadedChunk(end, writtenPos, saved.copy());
+            removeWater((LevelChunk) protoRestored, end);
+            final ChunkAccess fullRestored = fullChunk(end, writtenPos, saved.copy());
+            removeWater((LevelChunk) fullRestored, end);
             final CompoundTag legacyTag = saved.copy();
             legacyTag
                     .getCompound("structures")
                     .ifPresent(structures -> structures.remove("FloodedEndMooredReferences"));
-            final ChunkAccess legacy = reloadedChunk(end, writtenPos, legacyTag);
-            final ChunkAccess vanillaDry = reloadedChunk(end, writtenPos, legacyTag.copy());
+            final ChunkAccess legacy = fullChunk(end, writtenPos, legacyTag);
+            final ChunkAccess vanillaDry = fullChunk(end, writtenPos, legacyTag.copy());
             removeWater((LevelChunk) vanillaDry, end);
             helper.assertTrue(!containsWater(vanillaDry), "the vanilla fixture has no water");
             writtenChunk.setAllStarts(Map.of());
@@ -225,12 +227,13 @@ public final class EndIslandRegionAssertions {
                             .map(references -> references.length == 0)
                             .orElse(false),
                     "the checked chunk records no moored reference");
-            final ChunkAccess checkedEmpty = reloadedChunk(end, writtenPos, checkedEmptyTag);
+            final ChunkAccess checkedEmpty = fullChunk(end, writtenPos, checkedEmptyTag);
             for (final ChunkAccess written :
                     List.of(
-                            reloaded,
+                            protoRestored,
+                            fullRestored,
                             legacy,
-                            new ImposterProtoChunk((LevelChunk) reloaded, true))) {
+                            new ImposterProtoChunk((LevelChunk) fullRestored, true))) {
                 final List<BlockState> hullBefore = hullStates(written, hull);
                 int hullBlocks = 0;
                 for (final BlockState state : hullBefore) {
@@ -296,6 +299,63 @@ public final class EndIslandRegionAssertions {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 200)
+    public static void overworldReferencesGetNoMooredMetadata(final GameTestHelper helper) {
+        final ServerLevel overworld = helper.getLevel().getServer().overworld();
+        final RegistryAccess access = overworld.registryAccess();
+        final Structure city =
+                access.lookupOrThrow(Registries.STRUCTURE)
+                        .getOrThrow(
+                                ResourceKey.create(
+                                        Registries.STRUCTURE,
+                                        Identifier.withDefaultNamespace("end_city")))
+                        .value();
+        final ChunkPos centerPos = new ChunkPos(1000, 1000);
+        final ChunkPos startPos =
+                new ChunkPos(centerPos.x() + ChunkStatus.MAX_STRUCTURE_DISTANCE, centerPos.z());
+        final ChunkAccess centerChunk = overworld.getChunk(centerPos.x(), centerPos.z());
+        final ChunkAccess startChunk = overworld.getChunk(startPos.x(), startPos.z());
+        final Map<Structure, StructureStart> oldCenterStarts =
+                new HashMap<>(centerChunk.getAllStarts());
+        final Map<Structure, LongSet> oldCenterReferences = copyReferences(centerChunk);
+        final Map<Structure, StructureStart> oldStartStarts =
+                new HashMap<>(startChunk.getAllStarts());
+        final Map<Structure, LongSet> oldStartReferences = copyReferences(startChunk);
+        centerChunk.setAllStarts(Map.of());
+        centerChunk.setAllReferences(Map.of());
+        try {
+            final EndCityPieces.EndCityPiece piece =
+                    new EndCityPieces.EndCityPiece(
+                            overworld.getStructureTemplateManager(),
+                            "ship",
+                            new BlockPos(centerPos.getMinBlockX(), 54, centerPos.getMinBlockZ()),
+                            Rotation.NONE,
+                            true);
+            startChunk.setStartForStructure(
+                    city,
+                    new StructureStart(city, startPos, 0, new PiecesContainer(List.of(piece))));
+            createReferences(
+                    overworld,
+                    overworld.getChunkSource().getGenerator(),
+                    centerPos,
+                    centerChunk,
+                    startPos,
+                    startChunk);
+            final CompoundTag saved = SerializableChunkData.copyOf(overworld, centerChunk).write();
+            helper.assertTrue(
+                    saved.getCompoundOrEmpty("structures")
+                            .getLongArray("FloodedEndMooredReferences")
+                            .isEmpty(),
+                    "an unrelated dimension receives no moored metadata");
+        } finally {
+            centerChunk.setAllStarts(oldCenterStarts);
+            centerChunk.setAllReferences(oldCenterReferences);
+            startChunk.setAllStarts(oldStartStarts);
+            startChunk.setAllReferences(oldStartReferences);
+        }
+        helper.succeed();
+    }
+
     static void createReferences(
             final ServerLevel end,
             final ChunkGenerator generator,
@@ -310,6 +370,19 @@ public final class EndIslandRegionAssertions {
                 region(end, biome, centerPos, step, centerChunk, startPos, startChunk),
                 end.structureManager(),
                 centerChunk);
+    }
+
+    private static ChunkAccess fullChunk(
+            final ServerLevel end, final ChunkPos pos, final CompoundTag tag) {
+        final SerializableChunkData data =
+                SerializableChunkData.parse(end, end.palettedContainerFactory(), tag);
+        final ProtoChunk proto =
+                data.read(
+                        end,
+                        end.getPoiManager(),
+                        new RegionStorageInfo("floodedend-test", Level.END, "chunk"),
+                        pos);
+        return proto instanceof ImposterProtoChunk imposter ? imposter.getWrapped() : proto;
     }
 
     private static ChunkAccess reloadedChunk(

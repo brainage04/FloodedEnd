@@ -208,9 +208,9 @@ public final class EndIslandStructures {
             if (section == null || !section.maybeHas(state -> state.is(Blocks.WATER))) {
                 continue;
             }
-            for (int y = 0; y < 16; y++) {
-                for (int z = 0; z < 16; z++) {
-                    for (int x = 0; x < 16; x++) {
+            for (int y = 0; y < SectionPos.SECTION_SIZE; y++) {
+                for (int z = 0; z < SectionPos.SECTION_SIZE; z++) {
+                    for (int x = 0; x < SectionPos.SECTION_SIZE; x++) {
                         if (section.getBlockState(x, y, z).is(Blocks.WATER)) {
                             return true;
                         }
