@@ -353,6 +353,8 @@ public final class FloodedEndBehaviorAssertions {
         final ChunkGenerator dry = EndPacks.generator(end, EndPacks.dry(end));
         assertIslandAgainstShip(helper, end, dry, true, 54, true, 0, false);
         assertIslandAgainstShip(helper, end, dry, true, 68, false, 0, false);
+        // A custom sea level 64 puts an older unmarked ship's keel at y=60, in water.
+        assertIslandAgainstShip(helper, end, dry, true, 60, false, 0, true);
         assertIslandAgainstShip(helper, end, dry, true, 0, false, 80, true);
         helper.succeed();
     }

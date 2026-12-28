@@ -29,13 +29,13 @@ import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
  */
 public final class EndIslandStructures {
     /**
-     * Saved ships from the two shipped packs before moored ships carried a saved marker: sea level
-     * 58 and 72, a water surface one block below the sea level, and {@link
-     * EndShipMooring#SHIP_DRAFT} blocks of draft below the surface.
+     * Vanilla End cities start on ground at y=60 or higher ({@code EndCityStructure.java:34}) and
+     * their ships sit above the city ground, no lower than y=75 ({@code
+     * EndCityPieces.java:308-311}, {@code 109}, {@code 113}, {@code 85}). An older ship below that
+     * height was moored by a custom End sea. Ships at a higher custom waterline are recognized by
+     * flood water still standing at their keel.
      */
-    private static final int FLOODED_MOORED_KEEL_Y = 58 - 1 - EndShipMooring.SHIP_DRAFT;
-
-    private static final int DROWNED_MOORED_KEEL_Y = 72 - 1 - EndShipMooring.SHIP_DRAFT;
+    private static final int VANILLA_MINIMUM_SHIP_Y = 75;
 
     private EndIslandStructures() {}
 
@@ -68,15 +68,15 @@ public final class EndIslandStructures {
      * EndShipMooring} keeps a moored ship inside, plus the chunks in the island's reach that hold a
      * structure start this scan could not read.
      */
+    public static KeepOut keepOut(final LevelReader level, final BlockPos origin) {
+        return keepOut(level, origin, true);
+    }
+
     // hasChunk is deprecated with the rest of LevelReader's presence checks
     // (LevelReader.java:33-34), but it is the only way to ask a generation region which chunks it
     // can serve (WorldGenRegion.java:162-165); getChunk throws a ReportedException for the others.
     // deprecated-api: no replacement tells a generation region's served chunks from the rest.
     @SuppressWarnings("deprecation")
-    public static KeepOut keepOut(final LevelReader level, final BlockPos origin) {
-        return keepOut(level, origin, true);
-    }
-
     public static KeepOut keepOut(
             final LevelReader level, final BlockPos origin, final boolean flooded) {
         final int chunkX = SectionPos.blockToSectionCoord(origin.getX());
@@ -102,7 +102,7 @@ public final class EndIslandStructures {
                 }
 
                 for (StructureStart start : chunk.getAllStarts().values()) {
-                    if (!start.isValid() || !flooded && !hasMooredShip(start)) {
+                    if (!start.isValid() || !flooded && !hasMooredShip(chunk, start)) {
                         continue;
                     }
 
@@ -116,7 +116,7 @@ public final class EndIslandStructures {
         return new KeepOut(boxes, beyondTheScan(level, chunkX, chunkZ, flooded));
     }
 
-    public static boolean hasMooredShip(final StructureStart start) {
+    public static boolean hasMooredShip(final ChunkAccess chunk, final StructureStart start) {
         for (StructurePiece piece : start.getPieces()) {
             if (!isShip(piece)) {
                 continue;
@@ -127,11 +127,33 @@ public final class EndIslandStructures {
             }
 
             final int minY = piece.getBoundingBox().minY();
-            if (minY == FLOODED_MOORED_KEEL_Y || minY == DROWNED_MOORED_KEEL_Y) {
+            if (minY < VANILLA_MINIMUM_SHIP_Y || hasLegacyFloodWaterAtKeel(chunk, minY)) {
                 return true;
             }
         }
 
+        return false;
+    }
+
+    private static boolean hasLegacyFloodWaterAtKeel(final ChunkAccess chunk, final int keelY) {
+        for (int y = keelY; y <= keelY + EndShipMooring.SHIP_DRAFT; y++) {
+            final int index = chunk.getSectionIndex(y);
+            if (index < 0 || index >= chunk.getSections().length) {
+                continue;
+            }
+            final LevelChunkSection section = chunk.getSection(index);
+            if (section == null || !section.maybeHas(state -> state.is(Blocks.WATER))) {
+                continue;
+            }
+            final int localY = SectionPos.sectionRelative(y);
+            for (int z = 0; z < SectionPos.SECTION_SIZE; z++) {
+                for (int x = 0; x < SectionPos.SECTION_SIZE; x++) {
+                    if (section.getBlockState(x, localY, z).is(Blocks.WATER)) {
+                        return true;
+                    }
+                }
+            }
+        }
         return false;
     }
 

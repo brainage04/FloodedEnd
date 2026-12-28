@@ -12,6 +12,7 @@ import java.util.concurrent.CompletableFuture;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.RegistrationInfo;
+import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -19,6 +20,7 @@ import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.WorldLoader;
+import net.minecraft.server.WorldStem;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.BuiltInPackSource;
@@ -31,6 +33,7 @@ import net.minecraft.util.Util;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.DataPackConfig;
+import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.dimension.LevelStem;
@@ -38,15 +41,20 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.WorldDimensions;
+import net.minecraft.world.level.levelgen.WorldGenSettings;
+import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.storage.LevelDataAndDimensions;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.storage.PrimaryLevelData;
 import net.minecraft.world.level.validation.DirectoryValidator;
 
 /**
  * The End as a player's world loads it, with the packs they picked. The GameTest world itself turns
- * every pack on, so these helpers build the same fresh pack repo a new world or a restart builds.
+ * every available pack on ({@code GameTestServer.java:103-107}), so these helpers build the same
+ * fresh pack repo a new world or a restart builds.
  */
 final class EndPacks {
     static final String FLOODED_PACK = "flooded_end";
@@ -160,21 +168,30 @@ final class EndPacks {
 
     static Structure.GenerationContext context(
             final LoadedEnd loaded, final ServerLevel end, final long seed) {
-        final NoiseBasedChunkGenerator generator = (NoiseBasedChunkGenerator) loaded.endGenerator();
+        return context(loaded.registries(), loaded.endGenerator(), end, seed, new ChunkPos(0, 0));
+    }
+
+    static Structure.GenerationContext context(
+            final RegistryAccess registries,
+            final ChunkGenerator generator,
+            final ServerLevel end,
+            final long seed,
+            final ChunkPos chunkPos) {
+        final NoiseBasedChunkGenerator noise = (NoiseBasedChunkGenerator) generator;
         final RandomState randomState =
                 RandomState.create(
-                        loaded.registries().lookupOrThrow(Registries.NOISE),
+                        registries.lookupOrThrow(Registries.NOISE),
                         end.getSeed(),
-                        generator.generatorSettings().value());
+                        noise.generatorSettings().value());
         return new Structure.GenerationContext(
-                loaded.registries(),
-                generator,
-                generator.getBiomeSource(),
+                registries,
+                noise,
+                noise.getBiomeSource(),
                 randomState.createClimateSampler(SamplerContext.builder().enableCaches().build()),
                 randomState,
                 end.getStructureTemplateManager(),
                 seed,
-                new ChunkPos(0, 0),
+                chunkPos,
                 end,
                 biome -> true);
     }
@@ -274,6 +291,72 @@ final class EndPacks {
                                         Util.backgroundExecutor(),
                                         mainExecutor));
         return future.join();
+    }
+
+    /**
+     * Builds a server world fixture from the selected packs with structure generation on and the
+     * selected pack registries attached to its levels.
+     */
+    static FixtureStem stem(final MinecraftServer host, final WorldDataConfiguration config) {
+        final PackRepository packs = repository(host);
+        final long seed = host.getWorldGenSettings().options().seed();
+        final CompletableFuture<WorldStem> future =
+                Util.blockUntilDone(
+                        mainExecutor ->
+                                WorldLoader.load(
+                                        new WorldLoader.InitConfig(
+                                                new WorldLoader.PackConfig(
+                                                        packs, config, false, false),
+                                                Commands.CommandSelection.DEDICATED,
+                                                LevelBasedPermissionSet.OWNER),
+                                        context -> {
+                                            final Registry<LevelStem> noDatapackDimensions =
+                                                    new MappedRegistry<>(
+                                                                    Registries.LEVEL_STEM,
+                                                                    Lifecycle.stable())
+                                                            .freeze();
+                                            final WorldDimensions dimensions =
+                                                    context.datapackWorldRegistries()
+                                                            .lookupOrThrow(Registries.WORLD_PRESET)
+                                                            .getOrThrow(WorldPresets.NORMAL)
+                                                            .value()
+                                                            .createWorldDimensions();
+                                            final WorldDimensions.Complete complete =
+                                                    dimensions.bake(noDatapackDimensions);
+                                            final LevelSettings settings =
+                                                    host.getWorldData()
+                                                            .getLevelSettings()
+                                                            .withDataConfiguration(config);
+                                            final PrimaryLevelData levelData =
+                                                    new PrimaryLevelData(
+                                                            settings,
+                                                            complete.specialWorldProperty(),
+                                                            complete.lifecycle());
+                                            return new WorldLoader.DataLoadOutput<>(
+                                                    new LevelDataAndDimensions
+                                                            .WorldDataAndGenSettings(
+                                                            levelData,
+                                                            new WorldGenSettings(
+                                                                    new WorldOptions(
+                                                                            seed, true, false),
+                                                                    dimensions)),
+                                                    complete.dimensionsRegistryAccess());
+                                        },
+                                        WorldStem::new,
+                                        Util.backgroundExecutor(),
+                                        mainExecutor));
+        return new FixtureStem(packs, future.join());
+    }
+
+    record FixtureStem(PackRepository packs, WorldStem stem) implements AutoCloseable {
+        RegistryAccess registryAccess() {
+            return this.stem.registries().compositeAccess();
+        }
+
+        @Override
+        public void close() {
+            this.stem.close();
+        }
     }
 
     record LoadedEnd(WorldDimensions dimensions, RegistryAccess registries) {

@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
@@ -25,6 +26,7 @@ import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.util.Util;
 import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.DataPackConfig;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelSettings;
@@ -32,14 +34,21 @@ import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.WorldDimensions;
 import net.minecraft.world.level.levelgen.WorldGenSettings;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
 import net.minecraft.world.level.levelgen.structure.structures.EndCityStructure;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.storage.DerivedLevelData;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.LevelStorageSource;
@@ -297,42 +306,50 @@ public final class FloodedEndAssertions {
             final ChunkCheck both = new ChunkCheck("both", 320, 512, DROWNED_SURFACE_Y);
             final ChunkCheck drowned = new ChunkCheck("drowned only", 480, 512, DROWNED_SURFACE_Y);
             final ChunkCheck disabled = new ChunkCheck("both disabled", 640, 512, -1);
-            runRestartPhase(
-                    helper,
-                    server,
-                    storage,
-                    levelId,
-                    List.of(),
-                    List.of(EndPacks.FLOODED_PACK, EndPacks.DROWNED_PACK),
-                    dryStart,
-                    List.of());
-            runRestartPhase(
-                    helper,
-                    server,
-                    storage,
-                    levelId,
-                    List.of(EndPacks.FLOODED_PACK),
-                    List.of(EndPacks.DROWNED_PACK),
-                    flooded,
-                    List.of(dryStart));
-            runRestartPhase(
-                    helper,
-                    server,
-                    storage,
-                    levelId,
-                    List.of(EndPacks.FLOODED_PACK, EndPacks.DROWNED_PACK),
-                    List.of(),
-                    both,
-                    List.of(dryStart, flooded));
-            runRestartPhase(
-                    helper,
-                    server,
-                    storage,
-                    levelId,
-                    List.of(EndPacks.DROWNED_PACK),
-                    List.of(EndPacks.FLOODED_PACK),
-                    drowned,
-                    List.of(dryStart, flooded, both));
+            final CityCheck dryCity =
+                    runRestartPhase(
+                            helper,
+                            server,
+                            storage,
+                            levelId,
+                            List.of(),
+                            List.of(EndPacks.FLOODED_PACK, EndPacks.DROWNED_PACK),
+                            dryStart,
+                            List.of(),
+                            List.of());
+            final CityCheck floodedCity =
+                    runRestartPhase(
+                            helper,
+                            server,
+                            storage,
+                            levelId,
+                            List.of(EndPacks.FLOODED_PACK),
+                            List.of(EndPacks.DROWNED_PACK),
+                            flooded,
+                            List.of(dryStart),
+                            List.of(dryCity));
+            final CityCheck bothCity =
+                    runRestartPhase(
+                            helper,
+                            server,
+                            storage,
+                            levelId,
+                            List.of(EndPacks.FLOODED_PACK, EndPacks.DROWNED_PACK),
+                            List.of(),
+                            both,
+                            List.of(dryStart, flooded),
+                            List.of(dryCity, floodedCity));
+            final CityCheck drownedCity =
+                    runRestartPhase(
+                            helper,
+                            server,
+                            storage,
+                            levelId,
+                            List.of(EndPacks.DROWNED_PACK),
+                            List.of(EndPacks.FLOODED_PACK),
+                            drowned,
+                            List.of(dryStart, flooded, both),
+                            List.of(dryCity, floodedCity, bothCity));
             runRestartPhase(
                     helper,
                     server,
@@ -341,7 +358,8 @@ public final class FloodedEndAssertions {
                     List.of(),
                     List.of(EndPacks.FLOODED_PACK, EndPacks.DROWNED_PACK),
                     disabled,
-                    List.of(dryStart, flooded, both, drowned));
+                    List.of(dryStart, flooded, both, drowned),
+                    List.of(dryCity, floodedCity, bothCity, drownedCity));
         } catch (final IOException error) {
             throw new AssertionError("could not persist the restart test world", error);
         } finally {
@@ -352,7 +370,10 @@ public final class FloodedEndAssertions {
 
     private record ChunkCheck(String label, int x, int z, int surfaceY) {}
 
-    private static void runRestartPhase(
+    private record CityCheck(
+            String label, ChunkPos pos, List<BoundingBox> pieces, List<BoundingBox> ships) {}
+
+    private static CityCheck runRestartPhase(
             final GameTestHelper helper,
             final MinecraftServer server,
             final LevelStorageSource storage,
@@ -360,7 +381,8 @@ public final class FloodedEndAssertions {
             final List<String> enabled,
             final List<String> disabled,
             final ChunkCheck fresh,
-            final List<ChunkCheck> kept)
+            final List<ChunkCheck> kept,
+            final List<CityCheck> keptCities)
             throws IOException {
         final WorldDataConfiguration selection =
                 EndPacks.config(EndPacks.repository(server), enabled, disabled);
@@ -371,75 +393,95 @@ public final class FloodedEndAssertions {
         try (LevelStorageSource.LevelStorageAccess access = storage.createAccess(levelId)) {
             final WorldDataConfiguration stored =
                     LevelStorageSource.readDataConfig(access.getUnfixedDataTagWithFallback());
-            final EndPacks.LoadedEnd loaded =
-                    EndPacks.load(server, EndPacks.repository(server), stored, false);
-            final WorldGenSettings saved =
-                    LevelStorageSource.readExistingSavedData(
-                                    access, loaded.registries(), WorldGenSettings.TYPE)
-                            .getOrThrow(
-                                    error ->
-                                            new AssertionError(
-                                                    "saved world settings decode: " + error));
-            final RegistryAccess registryAccess = loaded.registries();
-            final Registry<LevelStem> datapackDimensions =
-                    registryAccess.lookupOrThrow(Registries.LEVEL_STEM);
-            final WorldDimensions.Complete baked = saved.dimensions().bake(datapackDimensions);
-            final LevelStem savedEnd =
-                    baked.dimensions()
-                            .getOptional(LevelStem.END)
-                            .orElseThrow(
-                                    () ->
-                                            new AssertionError(
-                                                    "the saved world has no End dimension"));
-            final NoiseBasedChunkGenerator generator =
-                    (NoiseBasedChunkGenerator) savedEnd.generator();
-            final LevelStem endStem = new LevelStem(savedEnd.type(), generator);
-            final ServerLevelData levelData =
-                    new DerivedLevelData(
-                            server.getWorldData(),
-                            (ServerLevelData) server.overworld().getLevelData());
-            final long seed = server.getWorldGenSettings().options().seed();
-            final ServerLevel level =
-                    new ServerLevel(
-                            server,
-                            Util.backgroundExecutor(),
-                            access,
-                            levelData,
-                            Level.END,
-                            endStem,
-                            false,
-                            BiomeManager.obfuscateSeed(seed),
-                            List.of(),
-                            false);
-            try {
-                final EndOcean ocean = EndOcean.of(generator);
-                final boolean expectedDry = fresh.surfaceY() < 0;
-                helper.assertValueEqual(
-                        ocean.flooded(), !expectedDry, fresh.label() + " End is flooded");
-                if (!expectedDry) {
-                    helper.assertValueEqual(
-                            ocean.waterSurfaceY(), fresh.surfaceY(), fresh.label() + " End sea");
+            try (EndPacks.FixtureStem fixture = EndPacks.stem(server, stored)) {
+                final RestartFixtureServer fixtureServer =
+                        new RestartFixtureServer(server, access, fixture.packs(), fixture.stem());
+                try {
+                    final RegistryAccess registryAccess = fixture.registryAccess();
+                    final WorldGenSettings saved =
+                            LevelStorageSource.readExistingSavedData(
+                                            access, registryAccess, WorldGenSettings.TYPE)
+                                    .getOrThrow(
+                                            error ->
+                                                    new AssertionError(
+                                                            "saved world settings decode: "
+                                                                    + error));
+                    final Registry<LevelStem> datapackDimensions =
+                            registryAccess.lookupOrThrow(Registries.LEVEL_STEM);
+                    final WorldDimensions.Complete baked =
+                            saved.dimensions().bake(datapackDimensions);
+                    final LevelStem savedEnd =
+                            baked.dimensions()
+                                    .getOptional(LevelStem.END)
+                                    .orElseThrow(
+                                            () ->
+                                                    new AssertionError(
+                                                            "the saved world has no End dimension"));
+                    final NoiseBasedChunkGenerator generator =
+                            (NoiseBasedChunkGenerator) savedEnd.generator();
+                    final LevelStem endStem = new LevelStem(savedEnd.type(), generator);
+                    final ServerLevelData levelData =
+                            new DerivedLevelData(
+                                    fixtureServer.getWorldData(),
+                                    fixtureServer.getWorldData().overworldData());
+                    final long seed = server.getWorldGenSettings().options().seed();
+                    final ServerLevel level =
+                            new ServerLevel(
+                                    fixtureServer,
+                                    Util.backgroundExecutor(),
+                                    access,
+                                    levelData,
+                                    Level.END,
+                                    endStem,
+                                    false,
+                                    BiomeManager.obfuscateSeed(seed),
+                                    List.of(),
+                                    false);
+                    try {
+                        final EndOcean ocean = EndOcean.of(generator);
+                        final boolean expectedDry = fresh.surfaceY() < 0;
+                        helper.assertValueEqual(
+                                ocean.flooded(), !expectedDry, fresh.label() + " End is flooded");
+                        if (!expectedDry) {
+                            helper.assertValueEqual(
+                                    ocean.waterSurfaceY(),
+                                    fresh.surfaceY(),
+                                    fresh.label() + " End sea");
+                        }
+                        final Structure registeredCity = endCity(registryAccess);
+                        helper.assertTrue(
+                                registeredCity instanceof EndCityAtSea == !expectedDry,
+                                fresh.label() + " End city in the selected registry");
+                        checkChunk(helper, level, fresh.label() + " phase", fresh);
+                        for (final ChunkCheck old : kept) {
+                            checkChunk(helper, level, fresh.label() + " phase", old);
+                        }
+                        for (final CityCheck oldCity : keptCities) {
+                            checkKeptCity(
+                                    helper,
+                                    level,
+                                    registryAccess,
+                                    oldCity,
+                                    fresh.label() + " phase");
+                        }
+                        final CityCheck newCity =
+                                generateNewCity(
+                                        helper,
+                                        level,
+                                        registryAccess,
+                                        generator,
+                                        seed,
+                                        fresh,
+                                        expectedDry,
+                                        4000 + fresh.x() * 4,
+                                        4000 + fresh.z() * 4);
+                        return newCity;
+                    } finally {
+                        level.close();
+                    }
+                } finally {
+                    fixtureServer.closeStem();
                 }
-                helper.assertTrue(
-                        loaded.endCity() instanceof EndCityAtSea == !expectedDry,
-                        fresh.label() + " End city structure");
-                final Structure registeredCity =
-                        loaded.registries()
-                                .lookupOrThrow(Registries.STRUCTURE)
-                                .getOrThrow(
-                                        ResourceKey.create(
-                                                Registries.STRUCTURE,
-                                                Identifier.withDefaultNamespace("end_city")))
-                                .value();
-                helper.assertTrue(
-                        registeredCity instanceof EndCityAtSea == !expectedDry,
-                        fresh.label() + " End city in the loaded structure registry");
-                checkChunk(helper, level, fresh.label() + " phase", fresh);
-                for (final ChunkCheck old : kept) {
-                    checkChunk(helper, level, fresh.label() + " phase", old);
-                }
-            } finally {
-                level.close();
             }
         }
     }
@@ -662,6 +704,141 @@ public final class FloodedEndAssertions {
             last = pack.getId();
         }
         return last;
+    }
+
+    private static Structure endCity(final RegistryAccess access) {
+        return access.lookupOrThrow(Registries.STRUCTURE)
+                .getOrThrow(
+                        ResourceKey.create(
+                                Registries.STRUCTURE, Identifier.withDefaultNamespace("end_city")))
+                .value();
+    }
+
+    private static ChunkPos findCityChunk(
+            final GameTestHelper helper,
+            final RegistryAccess access,
+            final NoiseBasedChunkGenerator generator,
+            final ServerLevel level,
+            final long seed,
+            final int baseX,
+            final int baseZ) {
+        final Structure city = endCity(access);
+        final RandomState randomState =
+                RandomState.create(
+                        access.lookupOrThrow(Registries.NOISE),
+                        seed,
+                        generator.generatorSettings().value());
+        final ChunkGeneratorStructureState state =
+                generator.createState(
+                        access.lookupOrThrow(Registries.STRUCTURE_SET), randomState, seed);
+        final Holder<StructureSet> citySet =
+                access.lookupOrThrow(Registries.STRUCTURE_SET)
+                        .listElements()
+                        .filter(
+                                holder ->
+                                        holder.value().structures().stream()
+                                                .anyMatch(
+                                                        entry -> entry.structure().value() == city))
+                        .findFirst()
+                        .orElseThrow(
+                                () -> new AssertionError("the End city structure set is loaded"));
+        final StructureTemplate ship =
+                level.getStructureTemplateManager()
+                        .getOrCreate(Identifier.withDefaultNamespace("end_city/ship"));
+        for (int dx = 0; dx < 256; dx++) {
+            for (int dz = 0; dz < 256; dz++) {
+                final ChunkPos pos = new ChunkPos(baseX + dx, baseZ + dz);
+                if (!citySet.value().placement().isStructureChunk(state, pos.x(), pos.z())) {
+                    continue;
+                }
+                final var generation =
+                        city.findValidGenerationPoint(
+                                EndPacks.context(access, generator, level, seed, pos));
+                if (generation.isEmpty()) {
+                    continue;
+                }
+                for (final var piece : generation.get().getPiecesBuilder().build().pieces()) {
+                    if (piece instanceof TemplateStructurePiece template
+                            && template.template() == ship) {
+                        return pos;
+                    }
+                }
+            }
+        }
+        throw new AssertionError("no End city with a ship near " + baseX + ", " + baseZ);
+    }
+
+    private static CityCheck generateNewCity(
+            final GameTestHelper helper,
+            final ServerLevel level,
+            final RegistryAccess access,
+            final NoiseBasedChunkGenerator generator,
+            final long seed,
+            final ChunkCheck fresh,
+            final boolean expectedDry,
+            final int baseX,
+            final int baseZ) {
+        final ChunkPos pos = findCityChunk(helper, access, generator, level, seed, baseX, baseZ);
+        final ChunkAccess chunk = level.getChunk(pos.x(), pos.z());
+        final Structure city = endCity(access);
+        final StructureStart start = chunk.getStartForStructure(city);
+        helper.assertTrue(
+                start != null && start.isValid(), fresh.label() + " new city generates at " + pos);
+        helper.assertTrue(
+                city instanceof EndCityAtSea == !expectedDry,
+                fresh.label() + " new city uses the selected city type");
+        final List<BoundingBox> pieces =
+                start.getPieces().stream().map(piece -> piece.getBoundingBox()).toList();
+        final List<BoundingBox> ships = shipBoxes(start, level);
+        helper.assertTrue(!ships.isEmpty(), fresh.label() + " new city includes a ship");
+        for (final BoundingBox ship : ships) {
+            if (expectedDry) {
+                helper.assertTrue(
+                        ship.minY() > start.getBoundingBox().minY(),
+                        fresh.label() + " new dry ship stays above its city ground");
+            } else {
+                helper.assertValueEqual(
+                        ship.minY(),
+                        fresh.surfaceY() - 3,
+                        fresh.label() + " new ship is moored at the selected sea");
+            }
+        }
+        return new CityCheck(fresh.label(), pos, pieces, ships);
+    }
+
+    private static void checkKeptCity(
+            final GameTestHelper helper,
+            final ServerLevel level,
+            final RegistryAccess access,
+            final CityCheck city,
+            final String context) {
+        final ChunkAccess chunk = level.getChunk(city.pos().x(), city.pos().z());
+        final StructureStart start = chunk.getStartForStructure(endCity(access));
+        helper.assertTrue(
+                start != null && start.isValid(),
+                context + " keeps existing city " + city.label() + " at " + city.pos());
+        helper.assertValueEqual(
+                start.getPieces().stream().map(piece -> piece.getBoundingBox()).toList(),
+                city.pieces(),
+                context + " keeps existing city pieces for " + city.label());
+        helper.assertValueEqual(
+                shipBoxes(start, level),
+                city.ships(),
+                context + " keeps existing ships for " + city.label());
+    }
+
+    private static List<BoundingBox> shipBoxes(
+            final StructureStart start, final ServerLevel level) {
+        final StructureTemplate ship =
+                level.getStructureTemplateManager()
+                        .getOrCreate(Identifier.withDefaultNamespace("end_city/ship"));
+        return start.getPieces().stream()
+                .filter(
+                        piece ->
+                                piece instanceof TemplateStructurePiece template
+                                        && template.template() == ship)
+                .map(piece -> piece.getBoundingBox())
+                .toList();
     }
 
     @SuppressWarnings("deprecation") // deprecated-api: PrimaryLevelData.parse needs this field

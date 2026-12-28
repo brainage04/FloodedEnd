@@ -67,7 +67,7 @@ public abstract class ChunkGeneratorMixin {
                                             center.getMinBlockZ(),
                                             maxX,
                                             maxZ)
-                            && EndIslandStructures.hasMooredShip(start)) {
+                            && EndIslandStructures.hasMooredShip(startChunk, start)) {
                         marks.floodedend$addMooredReference(reference);
                     }
                 }

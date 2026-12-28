@@ -70,6 +70,7 @@ public final class EndPackOrder {
     public static <T> List<T> drownedAfterFlooded(
             final List<T> packs, final Function<T, String> idOf) {
         final List<T> ordered = new ArrayList<>(packs);
+        boolean changed = false;
         final int vanilla = indexOf(ordered, idOf, BuiltInPackSource.VANILLA_ID);
         if (vanilla >= 0) {
             final List<T> moved = new ArrayList<>();
@@ -79,6 +80,7 @@ public final class EndPackOrder {
                 if (index < vanilla && (isFloodedEnd(id) || isDrownedEnd(id))) {
                     moved.add(pack);
                     ordered.remove(index);
+                    changed = true;
                 } else {
                     index++;
                 }
@@ -103,9 +105,10 @@ public final class EndPackOrder {
             final T floodedPack = ordered.get(flooded);
             ordered.set(flooded, ordered.get(drowned));
             ordered.set(drowned, floodedPack);
+            changed = true;
         }
 
-        return ordered;
+        return changed ? ordered : packs;
     }
 
     private static <T> int indexOf(

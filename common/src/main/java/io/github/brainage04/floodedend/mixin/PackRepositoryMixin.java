@@ -17,7 +17,8 @@ public abstract class PackRepositoryMixin {
 
     @ModifyReturnValue(method = "rebuildSelected", at = @At("RETURN"))
     private List<Pack> rebuildSelected$drownedAfterFlooded(final List<Pack> rebuilt) {
-        return EndPackOrder.drownedAfterFlooded(rebuilt, Pack::getId);
+        final List<Pack> ordered = EndPackOrder.drownedAfterFlooded(rebuilt, Pack::getId);
+        return ordered == rebuilt ? rebuilt : List.copyOf(ordered);
     }
 
     @Inject(method = "addPack", at = @At("RETURN"))
