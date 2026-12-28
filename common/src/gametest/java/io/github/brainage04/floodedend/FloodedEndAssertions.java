@@ -1,5 +1,7 @@
 package io.github.brainage04.floodedend;
 
+import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.Lifecycle;
 import io.github.brainage04.floodedend.gametest.ServerGameTest;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -12,6 +14,8 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.repository.Pack;
@@ -20,6 +24,7 @@ import net.minecraft.util.Util;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.level.DataPackConfig;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.biome.BiomeManager;
@@ -34,6 +39,7 @@ import net.minecraft.world.level.levelgen.structure.structures.EndCityStructure;
 import net.minecraft.world.level.storage.DerivedLevelData;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.LevelStorageSource;
+import net.minecraft.world.level.storage.PrimaryLevelData;
 import net.minecraft.world.level.storage.ServerLevelData;
 
 public final class FloodedEndAssertions {
@@ -195,10 +201,6 @@ public final class FloodedEndAssertions {
         helper.succeed();
     }
 
-    /**
-     * Existing worlds: one persisted world changes packs through restarts. New chunks follow the
-     * selected pack while chunks generated under earlier packs keep their blocks.
-     */
     @ServerGameTest(maxTicks = 100)
     public static void assertExistingWorldRestartKeepsOldChunks(final GameTestHelper helper) {
         final MinecraftServer server = helper.getLevel().getServer();
@@ -227,6 +229,13 @@ public final class FloodedEndAssertions {
                         access.getLevelPath(LevelResource.ROOT),
                         new WorldGenSettings(
                                 server.getWorldGenSettings().options(), initial.dimensions()));
+                saveLevelConfig(
+                        server,
+                        access,
+                        EndPacks.config(
+                                EndPacks.repository(server),
+                                List.of(),
+                                List.of(FloodedEnd.FLOODED_PACK, FloodedEnd.DROWNED_PACK)));
                 Files.createDirectories(access.getDimensionPath(Level.END).resolve("region"));
             }
 
@@ -300,8 +309,17 @@ public final class FloodedEndAssertions {
             final ChunkCheck fresh,
             final List<ChunkCheck> kept)
             throws IOException {
-        final EndPacks.LoadedEnd loaded = EndPacks.load(server, enabled, disabled, true);
+        final WorldDataConfiguration selection =
+                EndPacks.config(EndPacks.repository(server), enabled, disabled);
         try (LevelStorageSource.LevelStorageAccess access = storage.createAccess(levelId)) {
+            saveLevelConfig(server, access, selection);
+        }
+
+        try (LevelStorageSource.LevelStorageAccess access = storage.createAccess(levelId)) {
+            final WorldDataConfiguration stored =
+                    LevelStorageSource.readDataConfig(access.getUnfixedDataTagWithFallback());
+            final EndPacks.LoadedEnd loaded =
+                    EndPacks.load(server, EndPacks.repository(server), stored, false);
             final WorldGenSettings saved =
                     LevelStorageSource.readExistingSavedData(
                                     access, loaded.registries(), WorldGenSettings.TYPE)
@@ -395,10 +413,22 @@ public final class FloodedEndAssertions {
     }
 
     @ServerGameTest(maxTicks = 100)
-    public static void assertReloadOrderPlacesDrownedLast(final GameTestHelper helper) {
+    public static void assertPackOrderPlacesDrownedLast(final GameTestHelper helper) {
         final PackRepository packs = EndPacks.repository(helper.getLevel().getServer());
         final String flooded = EndPacks.pick(packs, FloodedEnd.FLOODED_PACK).getId();
         final String drowned = EndPacks.pick(packs, FloodedEnd.DROWNED_PACK).getId();
+        packs.setSelected(List.of("vanilla"));
+        helper.assertTrue(packs.addPack(flooded), "the flooded pack is added");
+        helper.assertTrue(packs.addPack(drowned), "the drowned pack is added after it");
+        helper.assertValueEqual(
+                lastSelected(packs), drowned, "adding drowned after flooded keeps drowned last");
+        packs.setSelected(List.of("vanilla"));
+        helper.assertTrue(packs.addPack(drowned), "the drowned pack is added first");
+        helper.assertTrue(packs.addPack(flooded), "the flooded pack is added after it");
+        helper.assertValueEqual(
+                lastSelected(packs),
+                drowned,
+                "adding flooded after drowned still keeps drowned last");
         helper.assertValueEqual(
                 EndPackOrder.drownedAfterFloodedIds(List.of(flooded, drowned)).getLast(),
                 drowned,
@@ -408,6 +438,32 @@ public final class FloodedEndAssertions {
                 drowned,
                 "the resource reload order puts drowned last from drowned first");
         helper.succeed();
+    }
+
+    private static String lastSelected(final PackRepository packs) {
+        String last = "";
+        for (final Pack pack : packs.getSelectedPacks()) {
+            last = pack.getId();
+        }
+        return last;
+    }
+
+    @SuppressWarnings("deprecation") // deprecated-api: PrimaryLevelData.parse needs this field
+    private static void saveLevelConfig(
+            final MinecraftServer server,
+            final LevelStorageSource.LevelStorageAccess access,
+            final WorldDataConfiguration config) {
+        final LevelSettings settings =
+                server.getWorldData().getLevelSettings().withDataConfiguration(config);
+        final Dynamic<Tag> data =
+                new Dynamic<>(NbtOps.INSTANCE, server.getWorldData().createTag(null));
+        final PrimaryLevelData levelData =
+                PrimaryLevelData.parse(
+                        data,
+                        settings,
+                        PrimaryLevelData.SpecialWorldProperty.NONE,
+                        Lifecycle.stable());
+        access.saveDataTag(levelData);
     }
 
     @ServerGameTest(maxTicks = 100)
