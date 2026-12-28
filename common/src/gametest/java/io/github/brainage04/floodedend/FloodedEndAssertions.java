@@ -439,8 +439,7 @@ public final class FloodedEndAssertions {
         return last;
     }
 
-    // deprecated-api: PrimaryLevelData.parse needs this field (PrimaryLevelData.java:94-98, 26.3)
-    @SuppressWarnings("deprecation")
+    @SuppressWarnings("deprecation") // deprecated-api: PrimaryLevelData.parse needs this field (PrimaryLevelData.java:94-98, 26.3)
     private static void saveLevelConfig(
             final MinecraftServer server,
             final LevelStorageSource.LevelStorageAccess access,
