@@ -37,7 +37,9 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.status.ChunkPyramid;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.status.ChunkStatusTasks;
 import net.minecraft.world.level.chunk.status.ChunkStep;
+import net.minecraft.world.level.chunk.status.WorldGenContext;
 import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
 import net.minecraft.world.level.chunk.storage.SerializableChunkData;
 import net.minecraft.world.level.levelgen.feature.Feature;
@@ -196,22 +198,44 @@ public final class EndIslandRegionAssertions {
             preTerrainTag.putString("Status", ChunkStatus.STRUCTURE_REFERENCES.getName());
             final ChunkAccess preTerrain = fullChunk(end, writtenPos, preTerrainTag);
             removeWater(preTerrain, end);
-            final WorldGenRegion preTerrainRegion =
-                    region(
+            final List<BlockState> legacyHull = hullStates(preTerrain, hull);
+            final ChunkAccess resumed = fullChunk(end, writtenPos, preTerrainTag.copy());
+            removeWater(resumed, end);
+            final ChunkStep terrainStep =
+                    ChunkPyramid.GENERATION_PYRAMID.getStepTo(ChunkStatus.TERRAIN);
+            final StaticCache2D<GenerationChunkHolder> terrainChunks =
+                    cache(end, biome, writtenPos, resumed, startPos, startChunk);
+            final WorldGenContext terrainContext =
+                    new WorldGenContext(
                             end,
-                            biome,
-                            writtenPos,
-                            ChunkPyramid.GENERATION_PYRAMID.getStepTo(ChunkStatus.TERRAIN),
-                            preTerrain,
-                            startPos,
-                            startChunk);
-            EndIslandStructures.resolveLegacyReferences(
-                    preTerrainRegion, preTerrain, end.getChunkSource().getGenerator());
-            final MooredChunkReferences preTerrainMarks = (MooredChunkReferences) preTerrain;
+                            dry,
+                            end.getStructureTemplateManager(),
+                            end.getChunkSource().getLightEngine(),
+                            Runnable::run,
+                            pos -> {});
+            ChunkStatusTasks.generateBiomes(
+                            terrainContext,
+                            ChunkPyramid.GENERATION_PYRAMID.getStepTo(ChunkStatus.BIOMES),
+                            terrainChunks,
+                            resumed)
+                    .join();
+            ((ProtoChunk) resumed).setPersistedStatus(ChunkStatus.BIOMES);
+            ChunkStatusTasks.buildTerrain(terrainContext, terrainStep, terrainChunks, resumed)
+                    .join();
+            final MooredChunkReferences resumedMarks = (MooredChunkReferences) resumed;
             helper.assertTrue(
-                    preTerrainMarks.floodedend$referencesChecked()
-                            && preTerrainMarks.floodedend$isMooredReference(startPos.pack()),
-                    "a resumed pre-terrain legacy chunk resolves its moored ship reference");
+                    resumedMarks.floodedend$referencesChecked()
+                            && resumedMarks.floodedend$isMooredReference(startPos.pack()),
+                    "resumed terrain resolves the legacy moored ship reference");
+            int hullIndex = 0;
+            for (int y = hull.minY(); y <= hull.maxY(); y++) {
+                for (int z = hull.minZ(); z <= hull.maxZ(); z++) {
+                    for (int x = hull.minX(); x <= hull.maxX(); x++) {
+                        resumed.setBlockState(
+                                new BlockPos(x, y, z), legacyHull.get(hullIndex++), 0);
+                    }
+                }
+            }
             writtenChunk.setAllStarts(Map.of());
             writtenChunk.setAllReferences(Map.of());
             startChunk.setStartForStructure(
@@ -253,7 +277,7 @@ public final class EndIslandRegionAssertions {
                             protoRestored,
                             fullRestored,
                             legacy,
-                            preTerrain,
+                            resumed,
                             new ImposterProtoChunk((LevelChunk) fullRestored, true))) {
                 final List<BlockState> hullBefore = hullStates(written, hull);
                 int hullBlocks = 0;
@@ -420,6 +444,29 @@ public final class EndIslandRegionAssertions {
         return new LevelChunk(end, proto, null);
     }
 
+    private static StaticCache2D<GenerationChunkHolder> cache(
+            final ServerLevel level,
+            final Holder<Biome> biome,
+            final ChunkPos center,
+            final ChunkAccess centerChunk,
+            final ChunkPos specialPos,
+            final ChunkAccess specialChunk) {
+        return StaticCache2D.create(
+                center.x(),
+                center.z(),
+                ChunkStatus.MAX_STRUCTURE_DISTANCE,
+                (x, z) -> {
+                    final ChunkPos pos = new ChunkPos(x, z);
+                    final ChunkAccess chunk =
+                            pos.equals(center)
+                                    ? centerChunk
+                                    : pos.equals(specialPos)
+                                            ? specialChunk
+                                            : new EmptyLevelChunk(level, pos, biome);
+                    return new FixtureHolder(pos, chunk);
+                });
+    }
+
     private static WorldGenRegion region(
             final ServerLevel level,
             final Holder<Biome> biome,
@@ -428,22 +475,11 @@ public final class EndIslandRegionAssertions {
             final ChunkAccess centerChunk,
             final ChunkPos specialPos,
             final ChunkAccess specialChunk) {
-        final StaticCache2D<GenerationChunkHolder> cache =
-                StaticCache2D.create(
-                        center.x(),
-                        center.z(),
-                        ChunkStatus.MAX_STRUCTURE_DISTANCE,
-                        (x, z) -> {
-                            final ChunkPos pos = new ChunkPos(x, z);
-                            final ChunkAccess chunk =
-                                    pos.equals(center)
-                                            ? centerChunk
-                                            : pos.equals(specialPos)
-                                                    ? specialChunk
-                                                    : new EmptyLevelChunk(level, pos, biome);
-                            return new FixtureHolder(pos, chunk);
-                        });
-        return new WorldGenRegion(level, cache, step, centerChunk);
+        return new WorldGenRegion(
+                level,
+                cache(level, biome, center, centerChunk, specialPos, specialChunk),
+                step,
+                centerChunk);
     }
 
     private static boolean containsWater(final ChunkAccess chunk) {

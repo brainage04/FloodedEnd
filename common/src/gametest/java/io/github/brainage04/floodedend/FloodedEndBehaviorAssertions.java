@@ -336,6 +336,16 @@ public final class FloodedEndBehaviorAssertions {
                 0,
                 false,
                 false);
+        assertIslandAgainstShip(
+                helper,
+                end,
+                end.getServer().overworld().getChunkSource().getGenerator(),
+                true,
+                150,
+                false,
+                0,
+                false,
+                false);
         helper.succeed();
     }
 
