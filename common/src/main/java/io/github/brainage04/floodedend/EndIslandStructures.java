@@ -123,9 +123,7 @@ public final class EndIslandStructures {
      * referenced start chunks are still inside the generation region, so a legacy moored ship can
      * be recorded before an island reaches the chunk. The result is saved with the chunk.
      */
-    // deprecated-api: WorldGenRegion.hasChunk is the only presence check for the served chunks
-    // (LevelReader.java:33-34, WorldGenRegion.java:162-165).
-    @SuppressWarnings("deprecation")
+    @SuppressWarnings("deprecation") // deprecated-api: WorldGenRegion.hasChunk is the only presence check for served chunks (LevelReader.java:33-34)
     public static void resolveLegacyReferences(
             final WorldGenRegion region, final ChunkAccess chunk) {
         if (!(chunk instanceof MooredChunkReferences marks)
