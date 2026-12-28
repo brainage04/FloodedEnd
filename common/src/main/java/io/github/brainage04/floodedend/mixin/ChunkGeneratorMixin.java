@@ -2,7 +2,7 @@ package io.github.brainage04.floodedend.mixin;
 
 import io.github.brainage04.floodedend.EndIslandStructures;
 import io.github.brainage04.floodedend.EndOcean;
-import io.github.brainage04.floodedend.MooredChunkReferences;
+import io.github.brainage04.floodedend.IMooredChunkReferences;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.Map;
 import net.minecraft.server.level.WorldGenRegion;
@@ -31,7 +31,7 @@ public abstract class ChunkGeneratorMixin {
             return;
         }
 
-        final MooredChunkReferences marks = (MooredChunkReferences) centerChunk;
+        final IMooredChunkReferences marks = (IMooredChunkReferences) centerChunk;
         final ChunkPos center = centerChunk.getPos();
         final int maxX = center.getMaxBlockX();
         final int maxZ = center.getMaxBlockZ();

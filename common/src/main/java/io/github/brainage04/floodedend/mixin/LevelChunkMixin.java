@@ -1,6 +1,6 @@
 package io.github.brainage04.floodedend.mixin;
 
-import io.github.brainage04.floodedend.MooredChunkReferences;
+import io.github.brainage04.floodedend.IMooredChunkReferences;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.ProtoChunk;
@@ -20,8 +20,8 @@ public abstract class LevelChunkMixin {
             final ProtoChunk protoChunk,
             final LevelChunk.PostLoadProcessor postLoad,
             final CallbackInfo ci) {
-        if (this instanceof MooredChunkReferences target
-                && protoChunk instanceof MooredChunkReferences source) {
+        if (this instanceof IMooredChunkReferences target
+                && protoChunk instanceof IMooredChunkReferences source) {
             target.floodedend$copyMooredReferences(source);
         }
     }

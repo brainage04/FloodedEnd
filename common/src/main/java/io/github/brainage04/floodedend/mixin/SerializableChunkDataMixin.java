@@ -3,7 +3,7 @@ package io.github.brainage04.floodedend.mixin;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import io.github.brainage04.floodedend.EndIslandStructures;
 import io.github.brainage04.floodedend.EndOcean;
-import io.github.brainage04.floodedend.MooredChunkReferences;
+import io.github.brainage04.floodedend.IMooredChunkReferences;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
@@ -30,7 +30,7 @@ public abstract class SerializableChunkDataMixin {
     @ModifyReturnValue(method = "copyOf", at = @At("RETURN"))
     private static SerializableChunkData copyOf$saveMooredReferences(
             final SerializableChunkData data, final ServerLevel level, final ChunkAccess chunk) {
-        if (chunk instanceof MooredChunkReferences marks && marks.floodedend$referencesChecked()) {
+        if (chunk instanceof IMooredChunkReferences marks && marks.floodedend$referencesChecked()) {
             data.structureData()
                     .putLongArray(
                             floodedend$mooredReferencesTag, marks.floodedend$mooredReferences());
@@ -46,7 +46,7 @@ public abstract class SerializableChunkDataMixin {
             final ChunkPos pos,
             final CallbackInfoReturnable<ProtoChunk> cir) {
         final ProtoChunk chunk = cir.getReturnValue();
-        if (chunk instanceof MooredChunkReferences marks) {
+        if (chunk instanceof IMooredChunkReferences marks) {
             final var references = this.structureData.getLongArray(floodedend$mooredReferencesTag);
             if (references.isPresent()) {
                 marks.floodedend$setMooredReferences(references.get());

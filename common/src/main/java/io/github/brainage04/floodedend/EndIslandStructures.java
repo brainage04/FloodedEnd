@@ -1,6 +1,6 @@
 package io.github.brainage04.floodedend;
 
-import io.github.brainage04.floodedend.mixin.TemplateStructurePieceAccessor;
+import io.github.brainage04.floodedend.mixin.ITemplateStructurePieceAccessor;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
@@ -129,7 +129,7 @@ public final class EndIslandStructures {
     public static void resolveLegacyReferences(
             final WorldGenRegion region, final ChunkAccess chunk, final ChunkGenerator generator) {
         if (!EndOcean.isEndGenerator(generator)
-                || !(chunk instanceof MooredChunkReferences marks)
+                || !(chunk instanceof IMooredChunkReferences marks)
                 || marks.floodedend$referencesChecked()) {
             return;
         }
@@ -174,7 +174,7 @@ public final class EndIslandStructures {
                 continue;
             }
 
-            if (piece instanceof MooredEndShip moored && moored.floodedend$moored()) {
+            if (piece instanceof IMooredEndShip moored && moored.floodedend$moored()) {
                 return true;
             }
 
@@ -188,13 +188,13 @@ public final class EndIslandStructures {
     }
 
     private static boolean hasLegacyFloodWaterAtKeel(final ChunkAccess chunk, final int keelY) {
-        return chunk instanceof MooredChunkReferences marks
+        return chunk instanceof IMooredChunkReferences marks
                 && marks.floodedend$hasLegacyFloodWaterAt(keelY, keelY + EndShipMooring.SHIP_DRAFT);
     }
 
     /** Records water heights from a saved chunk while it is deserialized, before generation. */
     public static void recordLegacyFloodWater(final ChunkAccess chunk) {
-        if (!(chunk instanceof MooredChunkReferences marks)) {
+        if (!(chunk instanceof IMooredChunkReferences marks)) {
             return;
         }
         final LongArrayList levels = new LongArrayList();
@@ -223,7 +223,7 @@ public final class EndIslandStructures {
 
     private static boolean isShip(final StructurePiece piece) {
         return piece instanceof TemplateStructurePiece template
-                && ((TemplateStructurePieceAccessor) template)
+                && ((ITemplateStructurePieceAccessor) template)
                         .floodedend$templateName()
                         .equals(EndShipMooring.SHIP_TEMPLATE_NAME);
     }
@@ -269,7 +269,7 @@ public final class EndIslandStructures {
             final int chunkZ,
             final int distance,
             final boolean flooded) {
-        final MooredChunkReferences marks = (MooredChunkReferences) chunk;
+        final IMooredChunkReferences marks = (IMooredChunkReferences) chunk;
         for (LongSet starts : chunk.getAllReferences().values()) {
             for (long start : starts) {
                 if (Math.abs(ChunkPos.getX(start) - chunkX) <= distance
@@ -290,7 +290,7 @@ public final class EndIslandStructures {
     }
 
     private static boolean hasLegacyFloodWater(final ChunkAccess chunk) {
-        return chunk instanceof MooredChunkReferences marks
+        return chunk instanceof IMooredChunkReferences marks
                 && marks.floodedend$legacyFloodWaterLevels().length > 0;
     }
 }

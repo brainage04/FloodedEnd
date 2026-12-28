@@ -5,7 +5,7 @@ package io.github.brainage04.floodedend;
  * island can keep out of that start's chunk without reading a start chunk outside its generation
  * region.
  */
-public interface MooredChunkReferences {
+public interface IMooredChunkReferences {
     void floodedend$addMooredReference(long start);
 
     boolean floodedend$isMooredReference(long start);
@@ -18,7 +18,7 @@ public interface MooredChunkReferences {
 
     void floodedend$setMooredReferences(long[] starts);
 
-    void floodedend$copyMooredReferences(MooredChunkReferences source);
+    void floodedend$copyMooredReferences(IMooredChunkReferences source);
 
     boolean floodedend$hasLegacyFloodWaterAt(int minY, int maxY);
 

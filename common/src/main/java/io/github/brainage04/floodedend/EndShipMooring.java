@@ -64,7 +64,7 @@ public final class EndShipMooring {
                     target.getX() - current.getX(),
                     target.getY() - current.getY(),
                     target.getZ() - current.getZ());
-            if (piece instanceof MooredEndShip moored) {
+            if (piece instanceof IMooredEndShip moored) {
                 moored.floodedend$setMoored();
             }
         }

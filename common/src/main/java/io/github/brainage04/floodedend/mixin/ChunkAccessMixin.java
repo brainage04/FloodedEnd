@@ -1,12 +1,11 @@
 package io.github.brainage04.floodedend.mixin;
 
-import io.github.brainage04.floodedend.MooredChunkReferences;
+import io.github.brainage04.floodedend.IMooredChunkReferences;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.Map;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.structure.Structure;
-import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -15,8 +14,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ChunkAccess.class)
-public abstract class ChunkAccessMixin implements MooredChunkReferences {
-    @Unique private @Nullable LongSet floodedend$mooredReferences;
+public abstract class ChunkAccessMixin implements IMooredChunkReferences {
+    @Unique private LongSet floodedend$mooredReferences;
 
     @Unique private boolean floodedend$referencesChecked;
 
@@ -76,7 +75,7 @@ public abstract class ChunkAccessMixin implements MooredChunkReferences {
     }
 
     @Override
-    public void floodedend$copyMooredReferences(final MooredChunkReferences source) {
+    public void floodedend$copyMooredReferences(final IMooredChunkReferences source) {
         this.floodedend$mooredReferences = null;
         for (final long start : source.floodedend$mooredReferences()) {
             this.floodedend$addMooredReference(start);

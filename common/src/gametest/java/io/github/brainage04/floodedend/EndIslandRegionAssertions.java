@@ -222,7 +222,7 @@ public final class EndIslandRegionAssertions {
             ((ProtoChunk) resumed).setPersistedStatus(ChunkStatus.BIOMES);
             ChunkStatusTasks.buildTerrain(terrainContext, terrainStep, terrainChunks, resumed)
                     .join();
-            final MooredChunkReferences resumedMarks = (MooredChunkReferences) resumed;
+            final IMooredChunkReferences resumedMarks = (IMooredChunkReferences) resumed;
             helper.assertTrue(
                     resumedMarks.floodedend$referencesChecked()
                             && resumedMarks.floodedend$isMooredReference(startPos.pack()),
@@ -429,7 +429,7 @@ public final class EndIslandRegionAssertions {
                     writtenChunk,
                     startPos,
                     startChunk);
-            final MooredChunkReferences marks = (MooredChunkReferences) writtenChunk;
+            final IMooredChunkReferences marks = (IMooredChunkReferences) writtenChunk;
             helper.assertTrue(
                     marks.floodedend$referencesChecked()
                             && marks.floodedend$isMooredReference(startPos.pack()),
@@ -550,7 +550,7 @@ public final class EndIslandRegionAssertions {
                             new RegionStorageInfo("floodedend-test", Level.OVERWORLD, "chunk"),
                             centerPos);
             helper.assertTrue(
-                    ((MooredChunkReferences) read).floodedend$legacyFloodWaterLevels().length == 0,
+                    ((IMooredChunkReferences) read).floodedend$legacyFloodWaterLevels().length == 0,
                     "an Overworld chunk keeps no legacy End water evidence");
         } finally {
             centerChunk.setAllStarts(oldCenterStarts);

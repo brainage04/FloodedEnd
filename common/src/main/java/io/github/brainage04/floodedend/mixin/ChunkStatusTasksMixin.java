@@ -2,7 +2,7 @@ package io.github.brainage04.floodedend.mixin;
 
 import io.github.brainage04.floodedend.EndIslandStructures;
 import io.github.brainage04.floodedend.EndOcean;
-import io.github.brainage04.floodedend.MooredChunkReferences;
+import io.github.brainage04.floodedend.IMooredChunkReferences;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.server.level.GenerationChunkHolder;
 import net.minecraft.server.level.WorldGenRegion;
@@ -26,7 +26,7 @@ public abstract class ChunkStatusTasksMixin {
             final ChunkAccess chunk,
             final CallbackInfoReturnable<CompletableFuture<ChunkAccess>> ci) {
         if (!EndOcean.isEndGenerator(context.generator())
-                || !(chunk instanceof MooredChunkReferences marks)
+                || !(chunk instanceof IMooredChunkReferences marks)
                 || marks.floodedend$referencesChecked()
                 || chunk.getAllReferences().isEmpty()) {
             return;

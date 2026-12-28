@@ -16,6 +16,6 @@
     "MinecraftServerMixin",
     "PackRepositoryMixin",
     "SerializableChunkDataMixin",
-    "TemplateStructurePieceAccessor"
+    "ITemplateStructurePieceAccessor"
   ]
 }

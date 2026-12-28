@@ -1,6 +1,6 @@
 package io.github.brainage04.floodedend.mixin;
 
-import io.github.brainage04.floodedend.MooredEndShip;
+import io.github.brainage04.floodedend.IMooredEndShip;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.levelgen.structure.structures.EndCityPieces;
@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(EndCityPieces.EndCityPiece.class)
-public abstract class EndCityPieceMixin implements MooredEndShip {
+public abstract class EndCityPieceMixin implements IMooredEndShip {
     @Unique private static final String floodedend$mooredTag = "FloodedEndMoored";
 
     @Unique private boolean floodedend$moored;
