@@ -34,7 +34,7 @@ Selecting both packs gives Drowned End. Chunks already generated keep their bloc
 
 ## Compatibility
 
-Other data packs that replace `minecraft:end` noise settings or `minecraft:end_city` can override FloodedEnd's generation. One world generated on Minecraft 26.2 has a lone bow of an End ship standing in the sea at (-1728, 54, 45); its cause is unknown (details in `docs/THE_END_UNDER_WATER.md`).
+Other data packs that replace `minecraft:end` noise settings or `minecraft:end_city` can override FloodedEnd's generation. One world generated on Minecraft 26.2 has a lone bow of an End ship standing in the sea at (-1728, 54, 45). Its cause is unknown (details in `docs/THE_END_UNDER_WATER.md`).
 
 When either ocean pack is enabled, FloodedEnd gives `minecraft:end_city` its own structure type, `floodedend:end_city`, so mods that change End cities through a mixin into vanilla's `EndCityStructure` no longer affect them. When two mods or data packs replace the same file, the one loaded last wins.
 
