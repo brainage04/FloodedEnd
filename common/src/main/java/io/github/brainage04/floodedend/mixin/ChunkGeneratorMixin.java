@@ -24,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ChunkGenerator.class)
 public abstract class ChunkGeneratorMixin {
     @Inject(method = "createReferences", at = @At("TAIL"))
-    private void floodedend$markMooredReferences(
+    private void createReferences$markMoored(
             final WorldGenLevel level,
             final StructureManager structureManager,
             final ChunkAccess centerChunk,

@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(EndCityPieces.EndCityPiece.class)
 public abstract class EndCityPieceMixin implements MooredEndShip {
-    private static final String MOORED_TAG = "FloodedEndMoored";
+    @Unique private static final String floodedend$mooredTag = "FloodedEndMoored";
 
     @Unique private boolean floodedend$moored;
 
@@ -31,12 +31,12 @@ public abstract class EndCityPieceMixin implements MooredEndShip {
             method =
                     "addAdditionalSaveData(Lnet/minecraft/world/level/levelgen/structure/pieces/StructurePieceSerializationContext;Lnet/minecraft/nbt/CompoundTag;)V",
             at = @At("TAIL"))
-    private void floodedend$saveMoored(
+    private void addAdditionalSaveData$saveMoored(
             final StructurePieceSerializationContext context,
             final CompoundTag tag,
             final CallbackInfo ci) {
         if (this.floodedend$moored) {
-            tag.putBoolean(MOORED_TAG, true);
+            tag.putBoolean(floodedend$mooredTag, true);
         }
     }
 
@@ -44,8 +44,8 @@ public abstract class EndCityPieceMixin implements MooredEndShip {
             method =
                     "<init>(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/nbt/CompoundTag;)V",
             at = @At("RETURN"))
-    private void floodedend$loadMoored(
+    private void init$loadMoored(
             final StructureTemplateManager manager, final CompoundTag tag, final CallbackInfo ci) {
-        this.floodedend$moored = tag.getBooleanOr(MOORED_TAG, false);
+        this.floodedend$moored = tag.getBooleanOr(floodedend$mooredTag, false);
     }
 }

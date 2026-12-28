@@ -13,28 +13,31 @@ import net.minecraft.world.level.chunk.storage.SerializableChunkData;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(SerializableChunkData.class)
 public abstract class SerializableChunkDataMixin {
-    private static final String MOORED_REFERENCES_TAG = "FloodedEndMooredReferences";
+    @Unique
+    private static final String floodedend$mooredReferencesTag = "FloodedEndMooredReferences";
 
     @Shadow @Final private CompoundTag structureData;
 
     @ModifyReturnValue(method = "copyOf", at = @At("RETURN"))
-    private static SerializableChunkData floodedend$saveMooredReferences(
+    private static SerializableChunkData copyOf$saveMooredReferences(
             final SerializableChunkData data, final ServerLevel level, final ChunkAccess chunk) {
         if (chunk instanceof MooredChunkReferences marks && marks.floodedend$referencesChecked()) {
             data.structureData()
-                    .putLongArray(MOORED_REFERENCES_TAG, marks.floodedend$mooredReferences());
+                    .putLongArray(
+                            floodedend$mooredReferencesTag, marks.floodedend$mooredReferences());
         }
         return data;
     }
 
     @Inject(method = "read", at = @At("RETURN"))
-    private void floodedend$loadMooredReferences(
+    private void read$loadMooredReferences(
             final ServerLevel level,
             final PoiManager poiManager,
             final RegionStorageInfo regionInfo,
@@ -42,7 +45,7 @@ public abstract class SerializableChunkDataMixin {
             final CallbackInfoReturnable<ProtoChunk> cir) {
         final ProtoChunk chunk = cir.getReturnValue();
         if (chunk instanceof MooredChunkReferences marks) {
-            final var references = this.structureData.getLongArray(MOORED_REFERENCES_TAG);
+            final var references = this.structureData.getLongArray(floodedend$mooredReferencesTag);
             if (references.isPresent()) {
                 marks.floodedend$setMooredReferences(references.get());
             }

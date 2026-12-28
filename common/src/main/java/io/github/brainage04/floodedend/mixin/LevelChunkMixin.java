@@ -15,7 +15,7 @@ public abstract class LevelChunkMixin {
             method =
                     "<init>(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ProtoChunk;Lnet/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;)V",
             at = @At("TAIL"))
-    private void floodedend$copyMooredReferences(
+    private void init$copyMooredReferences(
             final ServerLevel level,
             final ProtoChunk protoChunk,
             final LevelChunk.PostLoadProcessor postLoad,

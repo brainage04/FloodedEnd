@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(ChunkStatusTasks.class)
 public abstract class ChunkStatusTasksMixin {
     @Inject(method = "buildTerrain", at = @At("HEAD"))
-    private static void floodedend$resolveLegacyReferences(
+    private static void buildTerrain$resolveLegacyReferences(
             final WorldGenContext context,
             final ChunkStep step,
             final StaticCache2D<GenerationChunkHolder> chunks,

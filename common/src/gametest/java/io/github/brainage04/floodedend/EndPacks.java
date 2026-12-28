@@ -36,6 +36,7 @@ import net.minecraft.util.Util;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.DataPackConfig;
+import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -52,6 +53,7 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.storage.LevelDataAndDimensions;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.LevelStorageSource;
+import net.minecraft.world.level.storage.PrimaryLevelData;
 import net.minecraft.world.level.validation.DirectoryValidator;
 
 /**
@@ -293,8 +295,14 @@ final class EndPacks {
                                                             .getOrThrow(WorldPresets.NORMAL)
                                                             .value()
                                                             .createWorldDimensions();
+                                            final WorldDimensions.Complete finalDimensions =
+                                                    dimensions.bake(
+                                                            context.datapackDimensions()
+                                                                    .lookupOrThrow(
+                                                                            Registries.LEVEL_STEM));
                                             return new WorldLoader.DataLoadOutput<>(
-                                                    dimensions, context.datapackDimensions());
+                                                    dimensions,
+                                                    finalDimensions.dimensionsRegistryAccess());
                                         },
                                         (resources, managers, registries, cookie) -> {
                                             resources.close();
@@ -306,10 +314,63 @@ final class EndPacks {
         return future.join();
     }
 
-    /**
-     * Builds a server world fixture from the selected packs with structure generation on and the
-     * selected pack registries attached to its levels.
-     */
+    /** A fresh new-world fixture using the selected packs and baked final dimensions. */
+    static FixtureStem newWorldStem(
+            final MinecraftServer host, final WorldDataConfiguration config) {
+        final PackRepository packs = repository(host);
+        final long seed = host.getWorldGenSettings().options().seed();
+        final CompletableFuture<WorldStem> future =
+                Util.blockUntilDone(
+                        mainExecutor ->
+                                WorldLoader.load(
+                                        new WorldLoader.InitConfig(
+                                                new WorldLoader.PackConfig(
+                                                        packs, config, false, true),
+                                                Commands.CommandSelection.DEDICATED,
+                                                LevelBasedPermissionSet.OWNER),
+                                        context -> {
+                                            final Registry<LevelStem> datapackDimensions =
+                                                    context.datapackDimensions()
+                                                            .lookupOrThrow(Registries.LEVEL_STEM);
+                                            final WorldDimensions dimensions =
+                                                    context.datapackWorldRegistries()
+                                                            .lookupOrThrow(Registries.WORLD_PRESET)
+                                                            .getOrThrow(WorldPresets.NORMAL)
+                                                            .value()
+                                                            .createWorldDimensions();
+                                            final WorldDimensions.Complete complete =
+                                                    dimensions.bake(datapackDimensions);
+                                            final Lifecycle lifecycle =
+                                                    complete.lifecycle()
+                                                            .add(
+                                                                    context.datapackWorldRegistries()
+                                                                            .allRegistriesLifecycle());
+                                            final LevelSettings settings =
+                                                    host.getWorldData()
+                                                            .getLevelSettings()
+                                                            .withDataConfiguration(
+                                                                    context.dataConfiguration());
+                                            final PrimaryLevelData levelData =
+                                                    new PrimaryLevelData(
+                                                            settings,
+                                                            complete.specialWorldProperty(),
+                                                            lifecycle);
+                                            return new WorldLoader.DataLoadOutput<>(
+                                                    new LevelDataAndDimensions
+                                                            .WorldDataAndGenSettings(
+                                                            levelData,
+                                                            new WorldGenSettings(
+                                                                    new WorldOptions(
+                                                                            seed, true, false),
+                                                                    dimensions)),
+                                                    complete.dimensionsRegistryAccess());
+                                        },
+                                        WorldStem::new,
+                                        Util.backgroundExecutor(),
+                                        mainExecutor));
+        return new FixtureStem(packs, future.join());
+    }
+
     static FixtureStem stem(
             final MinecraftServer host,
             final WorldDataConfiguration config,
@@ -374,7 +435,11 @@ final class EndPacks {
 
     record LoadedEnd(WorldDimensions dimensions, RegistryAccess registries) {
         ChunkGenerator endGenerator() {
-            return this.dimensions.dimensions().get(LevelStem.END).generator();
+            return this.registries
+                    .lookupOrThrow(Registries.LEVEL_STEM)
+                    .getOrThrow(LevelStem.END)
+                    .value()
+                    .generator();
         }
 
         Structure endCity() {

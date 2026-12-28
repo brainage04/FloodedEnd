@@ -261,6 +261,88 @@ public final class FloodedEndAssertions {
         helper.assertTrue(moored > 0, "the loaded End city registry moors ships for " + enabled);
     }
 
+    @ServerGameTest(maxTicks = 300)
+    public static void assertNewWorldFirstChunkUsesSelectedPack(final GameTestHelper helper) {
+        final MinecraftServer server = helper.getLevel().getServer();
+        final Path tempRoot;
+        try {
+            tempRoot =
+                    Files.createTempDirectory(
+                            server.getWorldPath(LevelResource.ROOT).getParent(), "floodedend-new-");
+        } catch (final IOException error) {
+            throw new AssertionError("could not create a temporary new-world folder", error);
+        }
+        try {
+            final LevelStorageSource storage = LevelStorageSource.createDefault(tempRoot);
+            final List<List<String>> selections =
+                    List.of(
+                            List.of(),
+                            List.of(EndPacks.FLOODED_PACK),
+                            List.of(EndPacks.DROWNED_PACK),
+                            List.of(EndPacks.FLOODED_PACK, EndPacks.DROWNED_PACK));
+            int index = 0;
+            for (final List<String> enabled : selections) {
+                final WorldDataConfiguration selection =
+                        EndPacks.config(EndPacks.repository(server), enabled, List.of());
+                final String label = "new world " + enabled;
+                try (LevelStorageSource.LevelStorageAccess access =
+                        storage.createAccess("new-" + index++)) {
+                    saveLevelConfig(server, access, selection);
+                    try (EndPacks.FixtureStem fixture = EndPacks.newWorldStem(server, selection)) {
+                        final RestartFixtureServer fixtureServer =
+                                new RestartFixtureServer(
+                                        server, access, fixture.packs(), fixture.stem());
+                        final RegistryAccess registryAccess = fixture.registryAccess();
+                        final LevelStem endStem =
+                                registryAccess
+                                        .lookupOrThrow(Registries.LEVEL_STEM)
+                                        .getOrThrow(LevelStem.END)
+                                        .value();
+                        final NoiseBasedChunkGenerator generator =
+                                (NoiseBasedChunkGenerator) endStem.generator();
+                        final ServerLevelData levelData =
+                                new DerivedLevelData(
+                                        fixtureServer.getWorldData(),
+                                        fixtureServer.getWorldData().overworldData());
+                        final long seed = server.getWorldGenSettings().options().seed();
+                        final ServerLevel level =
+                                new ServerLevel(
+                                        fixtureServer,
+                                        Util.backgroundExecutor(),
+                                        access,
+                                        levelData,
+                                        Level.END,
+                                        endStem,
+                                        false,
+                                        BiomeManager.obfuscateSeed(seed),
+                                        List.of(),
+                                        false);
+                        try {
+                            final int surface =
+                                    enabled.contains(EndPacks.DROWNED_PACK)
+                                            ? DROWNED_SURFACE_Y
+                                            : enabled.contains(EndPacks.FLOODED_PACK)
+                                                    ? FLOODED_SURFACE_Y
+                                                    : -1;
+                            checkChunk(
+                                    helper,
+                                    level,
+                                    label + " first chunk",
+                                    new ChunkCheck(label, VOID_BLOCK, VOID_BLOCK, surface));
+                        } finally {
+                            level.close();
+                        }
+                    }
+                }
+            }
+        } catch (final IOException error) {
+            throw new AssertionError("could not persist the new-world fixture", error);
+        } finally {
+            deleteTree(tempRoot);
+        }
+        helper.succeed();
+    }
+
     @ServerGameTest(maxTicks = 100)
     public static void assertExistingWorldRestartKeepsOldChunks(final GameTestHelper helper) {
         final MinecraftServer server = helper.getLevel().getServer();

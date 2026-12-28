@@ -57,7 +57,7 @@ public abstract class ChunkAccessMixin implements MooredChunkReferences {
     }
 
     @Inject(method = "setAllReferences", at = @At("HEAD"))
-    private void floodedend$clearMooredReferences(
+    private void setAllReferences$clearMoored(
             final Map<Structure, LongSet> data, final CallbackInfo ci) {
         this.floodedend$mooredReferences = null;
         this.floodedend$referencesChecked = false;
