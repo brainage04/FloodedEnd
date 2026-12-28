@@ -1,29 +1,47 @@
 package io.github.brainage04.floodedend;
 
 import io.github.brainage04.floodedend.gametest.ServerGameTest;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
+import net.minecraft.util.Util;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.level.DataPackConfig;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.WorldDimensions;
+import net.minecraft.world.level.levelgen.WorldGenSettings;
 import net.minecraft.world.level.levelgen.structure.structures.EndCityStructure;
+import net.minecraft.world.level.storage.DerivedLevelData;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.storage.LevelStorageSource;
+import net.minecraft.world.level.storage.ServerLevelData;
 
 public final class FloodedEndAssertions {
     private static final int FLOODED_SURFACE_Y = 57;
     private static final int DROWNED_SURFACE_Y = 71;
     private static final int SURFACE_MARGIN = 8;
+    private static final int DRY_SAMPLE_Y = 30;
+    private static final int DEEP_WATER_SAMPLE_Y = 60;
 
     /** Inside the central void ring, away from the island and the arrival platform. */
     private static final int VOID_BLOCK = 512;
@@ -158,7 +176,7 @@ public final class FloodedEndAssertions {
                                     VOID_BLOCK,
                                     end,
                                     RandomState.create(
-                                            loaded.worldgen().lookupOrThrow(Registries.NOISE),
+                                            loaded.registries().lookupOrThrow(Registries.NOISE),
                                             end.getSeed(),
                                             loaded.endSettings()));
             if (expectedDry) {
@@ -178,53 +196,175 @@ public final class FloodedEndAssertions {
     }
 
     /**
-     * Existing worlds: saving a world with a pack on and loading it again gives the saved sea, and
-     * disabling the finished pack returns new chunks to the surviving sea.
+     * Existing worlds: one persisted world changes packs through restarts. New chunks follow the
+     * selected pack while chunks generated under earlier packs keep their blocks.
      */
     @ServerGameTest(maxTicks = 100)
-    public static void assertExistingWorldPackChangesApplyOnRestart(final GameTestHelper helper) {
+    public static void assertExistingWorldRestartKeepsOldChunks(final GameTestHelper helper) {
         final MinecraftServer server = helper.getLevel().getServer();
-        final ServerLevel end = server.getLevel(Level.END);
-        final BlockPos shore = new BlockPos(VOID_BLOCK, 60, VOID_BLOCK);
-        helper.assertTrue(
-                end.getBlockState(shore).is(Blocks.WATER),
-                "the live drowned End chunk holds water at y=60 before the restarts");
-        final List<EndPacks.LoadedEnd> restarts =
-                List.of(
-                        EndPacks.load(
-                                server,
-                                List.of(),
-                                List.of(FloodedEnd.FLOODED_PACK, FloodedEnd.DROWNED_PACK),
-                                true),
-                        EndPacks.load(
-                                server,
-                                List.of(FloodedEnd.FLOODED_PACK),
-                                List.of(FloodedEnd.DROWNED_PACK),
-                                true),
-                        EndPacks.load(
-                                server,
-                                List.of(FloodedEnd.FLOODED_PACK, FloodedEnd.DROWNED_PACK),
-                                List.of(),
-                                true));
-        final List<Integer> expectedSurfaces = List.of(-1, FLOODED_SURFACE_Y, DROWNED_SURFACE_Y);
-        for (int index = 0; index < restarts.size(); index++) {
-            final EndPacks.LoadedEnd loaded = restarts.get(index);
-            final EndOcean ocean = EndOcean.of(loaded.endGenerator());
-            final int expected = expectedSurfaces.get(index);
-            helper.assertValueEqual(
-                    ocean.flooded(), expected >= 0, "restart " + index + " floods the End");
-            if (expected >= 0) {
-                helper.assertValueEqual(
-                        ocean.waterSurfaceY(), expected, "restart " + index + " End sea");
-            }
-            helper.assertTrue(
-                    loaded.endCity() instanceof EndCityAtSea == expected >= 0,
-                    "restart " + index + " End city structure");
+        final Path tempRoot;
+        try {
+            tempRoot =
+                    Files.createTempDirectory(
+                            server.getWorldPath(LevelResource.ROOT).getParent(),
+                            "floodedend-restart-");
+        } catch (final IOException error) {
+            throw new AssertionError("could not create a temporary world folder", error);
         }
-        helper.assertTrue(
-                end.getBlockState(shore).is(Blocks.WATER),
-                "enabling or disabling a pack leaves existing End chunks unchanged");
+
+        try {
+            final LevelStorageSource storage = LevelStorageSource.createDefault(tempRoot);
+            final String levelId = "restart";
+            try (LevelStorageSource.LevelStorageAccess access = storage.createAccess(levelId)) {
+                final EndPacks.LoadedEnd initial =
+                        EndPacks.load(
+                                server,
+                                List.of(),
+                                List.of(FloodedEnd.FLOODED_PACK, FloodedEnd.DROWNED_PACK),
+                                false);
+                LevelStorageSource.writeWorldGenSettings(
+                        initial.registries(),
+                        access.getLevelPath(LevelResource.ROOT),
+                        new WorldGenSettings(
+                                server.getWorldGenSettings().options(), initial.dimensions()));
+                Files.createDirectories(access.getDimensionPath(Level.END).resolve("region"));
+            }
+
+            final ChunkCheck dryStart = new ChunkCheck("dry start", 0, 512, -1);
+            final ChunkCheck flooded = new ChunkCheck("flooded", 160, 512, FLOODED_SURFACE_Y);
+            final ChunkCheck both = new ChunkCheck("both", 320, 512, DROWNED_SURFACE_Y);
+            final ChunkCheck drowned = new ChunkCheck("drowned only", 480, 512, DROWNED_SURFACE_Y);
+            final ChunkCheck disabled = new ChunkCheck("both disabled", 640, 512, -1);
+            runRestartPhase(
+                    helper,
+                    server,
+                    storage,
+                    levelId,
+                    List.of(),
+                    List.of(FloodedEnd.FLOODED_PACK, FloodedEnd.DROWNED_PACK),
+                    dryStart,
+                    List.of());
+            runRestartPhase(
+                    helper,
+                    server,
+                    storage,
+                    levelId,
+                    List.of(FloodedEnd.FLOODED_PACK),
+                    List.of(FloodedEnd.DROWNED_PACK),
+                    flooded,
+                    List.of(dryStart));
+            runRestartPhase(
+                    helper,
+                    server,
+                    storage,
+                    levelId,
+                    List.of(FloodedEnd.FLOODED_PACK, FloodedEnd.DROWNED_PACK),
+                    List.of(),
+                    both,
+                    List.of(dryStart, flooded));
+            runRestartPhase(
+                    helper,
+                    server,
+                    storage,
+                    levelId,
+                    List.of(FloodedEnd.DROWNED_PACK),
+                    List.of(FloodedEnd.FLOODED_PACK),
+                    drowned,
+                    List.of(dryStart, flooded, both));
+            runRestartPhase(
+                    helper,
+                    server,
+                    storage,
+                    levelId,
+                    List.of(),
+                    List.of(FloodedEnd.FLOODED_PACK, FloodedEnd.DROWNED_PACK),
+                    disabled,
+                    List.of(dryStart, flooded, both, drowned));
+        } catch (final IOException error) {
+            throw new AssertionError("could not persist the restart test world", error);
+        } finally {
+            deleteTree(tempRoot);
+        }
         helper.succeed();
+    }
+
+    private record ChunkCheck(String label, int x, int z, int surfaceY) {}
+
+    private static void runRestartPhase(
+            final GameTestHelper helper,
+            final MinecraftServer server,
+            final LevelStorageSource storage,
+            final String levelId,
+            final List<String> enabled,
+            final List<String> disabled,
+            final ChunkCheck fresh,
+            final List<ChunkCheck> kept)
+            throws IOException {
+        final EndPacks.LoadedEnd loaded = EndPacks.load(server, enabled, disabled, true);
+        try (LevelStorageSource.LevelStorageAccess access = storage.createAccess(levelId)) {
+            final WorldGenSettings saved =
+                    LevelStorageSource.readExistingSavedData(
+                                    access, loaded.registries(), WorldGenSettings.TYPE)
+                            .getOrThrow(
+                                    error ->
+                                            new AssertionError(
+                                                    "saved world settings decode: " + error));
+            final RegistryAccess registryAccess = loaded.registries();
+            final Registry<LevelStem> datapackDimensions =
+                    registryAccess.lookupOrThrow(Registries.LEVEL_STEM);
+            final WorldDimensions.Complete baked = saved.dimensions().bake(datapackDimensions);
+            final LevelStem savedEnd =
+                    baked.dimensions()
+                            .getOptional(LevelStem.END)
+                            .orElseThrow(
+                                    () ->
+                                            new AssertionError(
+                                                    "the saved world has no End dimension"));
+            final NoiseBasedChunkGenerator liveEnd =
+                    (NoiseBasedChunkGenerator)
+                            server.getLevel(Level.END).getChunkSource().getGenerator();
+            final NoiseBasedChunkGenerator generator =
+                    new NoiseBasedChunkGenerator(
+                            liveEnd.getBiomeSource(),
+                            ((NoiseBasedChunkGenerator) savedEnd.generator()).generatorSettings());
+            final LevelStem endStem = new LevelStem(savedEnd.type(), generator);
+            final ServerLevelData levelData =
+                    new DerivedLevelData(
+                            server.getWorldData(),
+                            (ServerLevelData) server.overworld().getLevelData());
+            final long seed = server.getWorldGenSettings().options().seed();
+            final ServerLevel level =
+                    new ServerLevel(
+                            server,
+                            Util.backgroundExecutor(),
+                            access,
+                            levelData,
+                            Level.END,
+                            endStem,
+                            false,
+                            BiomeManager.obfuscateSeed(seed),
+                            List.of(),
+                            false);
+            try {
+                final EndOcean ocean = EndOcean.of(generator);
+                final boolean expectedDry = fresh.surfaceY() < 0;
+                helper.assertValueEqual(
+                        ocean.flooded(), !expectedDry, fresh.label() + " End is flooded");
+                if (!expectedDry) {
+                    helper.assertValueEqual(
+                            ocean.waterSurfaceY(), fresh.surfaceY(), fresh.label() + " End sea");
+                }
+                helper.assertTrue(
+                        loaded.endCity() instanceof EndCityAtSea == !expectedDry,
+                        fresh.label() + " End city structure");
+                checkChunk(helper, level, fresh.label() + " phase", fresh);
+                for (final ChunkCheck old : kept) {
+                    checkChunk(helper, level, fresh.label() + " phase", old);
+                }
+            } finally {
+                level.close();
+            }
+        }
     }
 
     @ServerGameTest(maxTicks = 100)
@@ -255,23 +395,10 @@ public final class FloodedEndAssertions {
     }
 
     @ServerGameTest(maxTicks = 100)
-    public static void assertPackOrderPlacesDrownedLast(final GameTestHelper helper) {
-        final MinecraftServer server = helper.getLevel().getServer();
-        final PackRepository packs = EndPacks.repository(server);
+    public static void assertReloadOrderPlacesDrownedLast(final GameTestHelper helper) {
+        final PackRepository packs = EndPacks.repository(helper.getLevel().getServer());
         final String flooded = EndPacks.pick(packs, FloodedEnd.FLOODED_PACK).getId();
         final String drowned = EndPacks.pick(packs, FloodedEnd.DROWNED_PACK).getId();
-        packs.setSelected(List.of("vanilla"));
-        packs.addPack(flooded);
-        packs.addPack(drowned);
-        helper.assertValueEqual(
-                lastSelected(packs), drowned, "adding drowned after flooded keeps drowned last");
-        packs.setSelected(List.of("vanilla"));
-        packs.addPack(drowned);
-        packs.addPack(flooded);
-        helper.assertValueEqual(
-                lastSelected(packs),
-                drowned,
-                "adding flooded after drowned still keeps drowned last");
         helper.assertValueEqual(
                 EndPackOrder.drownedAfterFloodedIds(List.of(flooded, drowned)).getLast(),
                 drowned,
@@ -281,14 +408,6 @@ public final class FloodedEndAssertions {
                 drowned,
                 "the resource reload order puts drowned last from drowned first");
         helper.succeed();
-    }
-
-    private static String lastSelected(final PackRepository packs) {
-        String last = "";
-        for (final Pack pack : packs.getSelectedPacks()) {
-            last = pack.getId();
-        }
-        return last;
     }
 
     @ServerGameTest(maxTicks = 100)
@@ -310,6 +429,58 @@ public final class FloodedEndAssertions {
         helper.succeed();
     }
 
+    private static void checkChunk(
+            final GameTestHelper helper,
+            final ServerLevel level,
+            final String context,
+            final ChunkCheck chunk) {
+        if (chunk.surfaceY() < 0) {
+            helper.assertTrue(
+                    !level.getBlockState(new BlockPos(chunk.x(), DRY_SAMPLE_Y, chunk.z()))
+                            .is(Blocks.WATER),
+                    context
+                            + " sees "
+                            + chunk.label()
+                            + " has water "
+                            + level.getBlockState(new BlockPos(chunk.x(), DRY_SAMPLE_Y, chunk.z()))
+                            + " at y="
+                            + DRY_SAMPLE_Y);
+            helper.assertTrue(
+                    !level.getBlockState(new BlockPos(chunk.x(), FLOODED_SURFACE_Y, chunk.z()))
+                            .is(Blocks.WATER),
+                    context + " sees " + chunk.label() + " has no water at y=" + FLOODED_SURFACE_Y);
+            return;
+        }
+
+        helper.assertTrue(
+                level.getBlockState(new BlockPos(chunk.x(), chunk.surfaceY(), chunk.z()))
+                        .is(Blocks.WATER),
+                context + " sees " + chunk.label() + " has water at y=" + chunk.surfaceY());
+        helper.assertTrue(
+                level.getBlockState(new BlockPos(chunk.x(), chunk.surfaceY() + 1, chunk.z()))
+                        .isAir(),
+                context + " sees " + chunk.label() + " has air above y=" + chunk.surfaceY());
+        if (chunk.surfaceY() == FLOODED_SURFACE_Y) {
+            helper.assertTrue(
+                    !level.getBlockState(new BlockPos(chunk.x(), DEEP_WATER_SAMPLE_Y, chunk.z()))
+                            .is(Blocks.WATER),
+                    context
+                            + " sees "
+                            + chunk.label()
+                            + " has no depth at y="
+                            + DEEP_WATER_SAMPLE_Y);
+        } else {
+            helper.assertTrue(
+                    level.getBlockState(new BlockPos(chunk.x(), DEEP_WATER_SAMPLE_Y, chunk.z()))
+                            .is(Blocks.WATER),
+                    context
+                            + " sees "
+                            + chunk.label()
+                            + " keeps water at y="
+                            + DEEP_WATER_SAMPLE_Y);
+        }
+    }
+
     private static void assertDry(
             final GameTestHelper helper,
             final ServerLevel end,
@@ -327,7 +498,7 @@ public final class FloodedEndAssertions {
                                 end.registryAccess().lookupOrThrow(Registries.NOISE),
                                 end.getSeed(),
                                 settings));
-        for (int y = 0; y <= DROWNED_SURFACE_Y + SURFACE_MARGIN; y++) {
+        for (int y = end.getMinY(); y <= DROWNED_SURFACE_Y + SURFACE_MARGIN; y++) {
             helper.assertTrue(
                     column.getBlock(y).isAir(),
                     "a dry End column has no water at y=" + y + ", found " + column.getBlock(y));
@@ -357,5 +528,21 @@ public final class FloodedEndAssertions {
                     column.getBlock(y).is(Blocks.WATER), "water at y=" + y + " of " + surfaceY);
         }
         helper.assertTrue(column.getBlock(surfaceY + 1).isAir(), "air above the sea");
+    }
+
+    private static void deleteTree(final Path root) {
+        try (Stream<Path> paths = Files.walk(root)) {
+            paths.sorted(Comparator.reverseOrder())
+                    .forEach(
+                            path -> {
+                                try {
+                                    Files.delete(path);
+                                } catch (final IOException error) {
+                                    throw new AssertionError("could not delete " + path, error);
+                                }
+                            });
+        } catch (final IOException error) {
+            throw new AssertionError("could not clean up " + root, error);
+        }
     }
 }

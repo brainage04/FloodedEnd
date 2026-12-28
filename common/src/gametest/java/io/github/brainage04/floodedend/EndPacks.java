@@ -7,11 +7,12 @@ import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.commands.Commands;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.RegistrationInfo;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
@@ -84,10 +85,11 @@ final class EndPacks {
 
     static WorldDataConfiguration config(
             final PackRepository packs, final List<String> enabled, final List<String> disabled) {
-        final List<String> enabledIds = new ArrayList<>();
-        enabledIds.add("vanilla");
+        final List<Pack> selected = new ArrayList<>();
+        selected.add(Objects.requireNonNull(packs.getPack("vanilla")));
         for (final String name : enabled) {
-            enabledIds.add(pick(packs, name).getId());
+            final Pack pack = pick(packs, name);
+            pack.getDefaultPosition().insert(selected, pack, Pack::selectionConfig, false);
         }
 
         final List<String> disabledIds = new ArrayList<>();
@@ -96,7 +98,8 @@ final class EndPacks {
         }
 
         return new WorldDataConfiguration(
-                new DataPackConfig(enabledIds, disabledIds), FeatureFlags.DEFAULT_FLAGS);
+                new DataPackConfig(selected.stream().map(Pack::getId).toList(), disabledIds),
+                FeatureFlags.DEFAULT_FLAGS);
     }
 
     /** Picks the named packs the way world creation and {@code /datapack enable} do. */
@@ -224,27 +227,25 @@ final class EndPacks {
                                                             .value()
                                                             .createWorldDimensions();
                                             return new WorldLoader.DataLoadOutput<>(
-                                                    new LoadedEnd(
-                                                            dimensions,
-                                                            context.datapackWorldRegistries()),
-                                                    context.datapackDimensions());
+                                                    dimensions, context.datapackDimensions());
                                         },
                                         (resources, managers, registries, cookie) -> {
                                             resources.close();
-                                            return cookie;
+                                            return new LoadedEnd(
+                                                    cookie, registries.compositeAccess());
                                         },
                                         Util.backgroundExecutor(),
                                         mainExecutor));
         return future.join();
     }
 
-    record LoadedEnd(WorldDimensions dimensions, HolderLookup.Provider worldgen) {
+    record LoadedEnd(WorldDimensions dimensions, RegistryAccess registries) {
         ChunkGenerator endGenerator() {
             return this.dimensions.dimensions().get(LevelStem.END).generator();
         }
 
         Structure endCity() {
-            return this.worldgen
+            return this.registries
                     .lookupOrThrow(Registries.STRUCTURE)
                     .getOrThrow(
                             ResourceKey.create(

@@ -35,7 +35,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 /** Takes the store pictures: the main island and an End city, dry, flooded and drowned. */
 @SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
 public final class FloodedEndGallery implements FabricClientGameTest {
-    /** The same End without the flood, flooded, and drowned. */
     private static final List<End> ENDS =
             List.of(
                     new End("vanilla", dimension("dry_end"), false),

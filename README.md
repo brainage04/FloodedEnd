@@ -7,8 +7,8 @@ FloodedEnd is a server-side Fabric and NeoForge mod for Minecraft 26.3 that can 
 - **Off by default**: a world that enables neither data pack keeps vanilla's dry End, End cities and ship placement
 - **Flooded End**: the `flooded_end` data pack raises the End's sea level to 58, flooding the basins, hollows and gaps between the islands while the main island, exit portal and obsidian pillars stay dry
 - **Drowned End**: the `drowned_end` data pack raises the sea to level 72, covering the main island and arrival platform
-- **End cities and ships**: either pack gives End cities their moored ships on the water. An island that reaches a moored ship stops at the ship's bounding box so the ship stays whole
-- **Other sea levels**: a data pack that changes the End's sea level moors its ships at that waterline, and a dry End keeps vanilla's ship placement
+- **End cities and ships**: either pack gives End cities their moored ships on the water, leaving a ship in the sky if no suitable mooring is near. An island that reaches a moored ship stops at the ship's bounding box so the ship stays whole
+- **Other sea levels**: a data pack that changes the End's sea level and uses `floodedend:end_city` moors its ships at that waterline, and a dry End keeps vanilla's ship placement
 - **Which dimensions**: only a dimension that generates from the `minecraft:end` noise settings (the End and data pack dimensions reusing them) is changed
 - **Existing chunks**: a pack fills only End chunks generated while it is on, so chunks from before the pack stay dry or keep their water, and where a flooded chunk meets a dry one the water stands as a wall until a block beside it is updated
 - **Existing End cities**: cities generated without a pack keep their ships in the sky
@@ -26,7 +26,9 @@ FloodedEnd is a server-side Fabric and NeoForge mod for Minecraft 26.3 that can 
 
 - Pick **Flooded End** or **Drowned End** under **More > Data Packs** when you create a world
 - `/datapack enable "<name>"` - enable a pack in an existing world or server, then restart it or reopen the world. **Flooded End** is `floodedend:flooded_end` on Fabric or `mod/floodedend:resourcepacks/flooded_end` on NeoForge, and **Drowned End** is `floodedend:drowned_end` or `mod/floodedend:resourcepacks/drowned_end`
-- `/datapack disable "<name>"` - bring new chunks back to the remaining pack, or to a dry End when neither pack is on
+- `/datapack disable "<name>"` - disable a pack, then restart the server or reopen the world to bring new chunks back to the remaining pack, or to a dry End when neither pack is on
+
+A world that enabled the old `drowned` pack (`floodedend:drowned` or `mod/floodedend:resourcepacks/drowned`) switches to `drowned_end` automatically. Update any commands or scripts that name the old id.
 
 Selecting both packs gives Drowned End. Chunks already generated keep their blocks.
 

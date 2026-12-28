@@ -30,7 +30,7 @@ public final class FloodedEndNeoForge {
                             event,
                             FloodedEnd.FLOODED_PACK,
                             FloodedEnd.FLOODED_PACK_TITLE,
-                            Pack.Position.BOTTOM);
+                            Pack.Position.TOP);
                     addPack(
                             event,
                             FloodedEnd.DROWNED_PACK,

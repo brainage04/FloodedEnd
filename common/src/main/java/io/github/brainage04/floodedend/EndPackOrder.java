@@ -10,7 +10,7 @@ import net.minecraft.world.level.WorldDataConfiguration;
 /**
  * The two opt-in End packs and their order. When a world enables both, Drowned End always sits
  * above Flooded End in the loaded pack list, because the last selected pack supplies a resource two
- * packs share.
+ * packs share ({@code FallbackResourceManager.java:158-174} in 26.3).
  */
 public final class EndPackOrder {
     private static final String LEGACY_DROWNED_PACK = "drowned";
@@ -71,10 +71,7 @@ public final class EndPackOrder {
         return drownedAfterFlooded(new ArrayList<>(packIds), Function.identity());
     }
 
-    /**
-     * The last selected pack wins a resource both packs replace, so drowned must follow flooded.
-     * Only their two places swap; every other pack keeps its place.
-     */
+    /** Only their two places swap; every other pack keeps its place. */
     public static <T> List<T> drownedAfterFlooded(
             final List<T> packs, final Function<T, String> idOf) {
         int flooded = -1;
