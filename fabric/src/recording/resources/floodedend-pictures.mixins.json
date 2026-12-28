@@ -3,6 +3,7 @@
   "package": "io.github.brainage04.floodedend.pictures.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "EndCityStructureMixin",
     "EndOceanMixin"
   ],
   "injectors": {
