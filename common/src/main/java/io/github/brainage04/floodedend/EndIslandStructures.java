@@ -8,11 +8,14 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 /**
  * Where vanilla's small End island must not write.
@@ -26,6 +29,14 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
  * stone.
  */
 public final class EndIslandStructures {
+    /**
+     * Vanilla leaves its End ships above the city towers, with hulls at y=130..153 ({@code
+     * docs/THE_END_UNDER_WATER.md:23}). A ship whose hull starts below this height was moored by
+     * one of FloodedEnd's packs: sea level 58 gives a hull from y=54, and sea level 72 gives one
+     * from y=68.
+     */
+    private static final int MOORED_SHIP_MAX_Y = 100;
+
     private EndIslandStructures() {}
 
     /** The boxes an island must keep out of, and the chunks it must not write into at all. */
@@ -63,10 +74,21 @@ public final class EndIslandStructures {
     // deprecated-api: no replacement tells a generation region's served chunks from the rest.
     @SuppressWarnings("deprecation")
     public static KeepOut keepOut(final LevelReader level, final BlockPos origin) {
+        return keepOut(level, origin, true);
+    }
+
+    public static KeepOut keepOut(
+            final LevelReader level, final BlockPos origin, final boolean flooded) {
         final int chunkX = SectionPos.blockToSectionCoord(origin.getX());
         final int chunkZ = SectionPos.blockToSectionCoord(origin.getZ());
         final int distance = ChunkStatus.MAX_STRUCTURE_DISTANCE;
         final List<BoundingBox> boxes = new ArrayList<>();
+        final StructureTemplate ship =
+                level instanceof ServerLevelAccessor access
+                        ? access.getLevel()
+                                .getStructureTemplateManager()
+                                .getOrCreate(EndShipMooring.SHIP_TEMPLATE)
+                        : null;
         for (int dx = -distance; dx <= distance; dx++) {
             for (int dz = -distance; dz <= distance; dz++) {
                 // A datapack that offsets the island into a neighbouring chunk moves the scan past
@@ -86,7 +108,7 @@ public final class EndIslandStructures {
                 }
 
                 for (StructureStart start : chunk.getAllStarts().values()) {
-                    if (!start.isValid()) {
+                    if (!start.isValid() || !flooded && !hasMooredShip(start, ship)) {
                         continue;
                     }
 
@@ -98,6 +120,22 @@ public final class EndIslandStructures {
         }
 
         return new KeepOut(boxes, beyondTheScan(level, chunkX, chunkZ));
+    }
+
+    private static boolean hasMooredShip(final StructureStart start, final StructureTemplate ship) {
+        if (ship == null) {
+            return false;
+        }
+
+        for (StructurePiece piece : start.getPieces()) {
+            if (piece instanceof TemplateStructurePiece template
+                    && template.template() == ship
+                    && template.getBoundingBox().minY() < MOORED_SHIP_MAX_Y) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

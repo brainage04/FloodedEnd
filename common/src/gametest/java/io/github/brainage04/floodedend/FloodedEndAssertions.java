@@ -16,8 +16,11 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.packs.repository.BuiltInPackSource;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.util.Util;
@@ -35,6 +38,7 @@ import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.WorldDimensions;
 import net.minecraft.world.level.levelgen.WorldGenSettings;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.structures.EndCityStructure;
 import net.minecraft.world.level.storage.DerivedLevelData;
 import net.minecraft.world.level.storage.LevelResource;
@@ -43,7 +47,7 @@ import net.minecraft.world.level.storage.PrimaryLevelData;
 import net.minecraft.world.level.storage.ServerLevelData;
 
 public final class FloodedEndAssertions {
-    private static final int FLOODED_SURFACE_Y = 57;
+    static final int FLOODED_SURFACE_Y = 57;
     private static final int DROWNED_SURFACE_Y = 71;
     private static final int SURFACE_MARGIN = 8;
     private static final int DRY_SAMPLE_Y = 30;
@@ -139,10 +143,6 @@ public final class FloodedEndAssertions {
         helper.succeed();
     }
 
-    /**
-     * New worlds: the selected packs are in the world's loaded registries, and its End generator
-     * has the selected sea, before any chunk generates.
-     */
     @ServerGameTest(maxTicks = 100)
     public static void assertNewWorldLoadsSelectedPackBeforeChunks(final GameTestHelper helper) {
         final MinecraftServer server = helper.getLevel().getServer();
@@ -174,6 +174,20 @@ public final class FloodedEndAssertions {
             helper.assertTrue(
                     loaded.endCity() instanceof EndCityStructure == expectedDry,
                     "the new world's End city structure follows the selected packs " + enabled);
+            final Structure registeredCity =
+                    loaded.registries()
+                            .lookupOrThrow(Registries.STRUCTURE)
+                            .getOrThrow(
+                                    ResourceKey.create(
+                                            Registries.STRUCTURE,
+                                            Identifier.withDefaultNamespace("end_city")))
+                            .value();
+            helper.assertTrue(
+                    registeredCity instanceof EndCityAtSea == !expectedDry,
+                    "the new world's End city registry follows the selected packs " + enabled);
+            if (!expectedDry) {
+                assertLoadedCityMoorsShips(helper, loaded, end, expectedSurface, enabled);
+            }
             final NoiseColumn column =
                     ((NoiseBasedChunkGenerator) loaded.endGenerator())
                             .getBaseColumn(
@@ -198,6 +212,46 @@ public final class FloodedEndAssertions {
             }
         }
         helper.succeed();
+    }
+
+    private static void assertLoadedCityMoorsShips(
+            final GameTestHelper helper,
+            final EndPacks.LoadedEnd loaded,
+            final ServerLevel end,
+            final int seaSurface,
+            final List<String> enabled) {
+        final EndCityAtSea city =
+                (EndCityAtSea)
+                        loaded.registries()
+                                .lookupOrThrow(Registries.STRUCTURE)
+                                .getOrThrow(
+                                        ResourceKey.create(
+                                                Registries.STRUCTURE,
+                                                Identifier.withDefaultNamespace("end_city")))
+                                .value();
+        final var ship =
+                end.getStructureTemplateManager()
+                        .getOrCreate(Identifier.withDefaultNamespace("end_city/ship"));
+        int moored = 0;
+        for (long seed = 0; seed < 16; seed++) {
+            final var generation = city.findGenerationPoint(EndPacks.context(loaded, end, seed));
+            if (generation.isEmpty()) {
+                continue;
+            }
+
+            for (final var piece : generation.get().getPiecesBuilder().build().pieces()) {
+                if (piece
+                                instanceof
+                                net.minecraft.world.level.levelgen.structure.TemplateStructurePiece
+                                        template
+                        && template.template() == ship
+                        && template.getBoundingBox().minY() == seaSurface - 3) {
+                    moored++;
+                }
+            }
+        }
+
+        helper.assertTrue(moored > 0, "the loaded End city registry moors ships for " + enabled);
     }
 
     @ServerGameTest(maxTicks = 100)
@@ -337,13 +391,8 @@ public final class FloodedEndAssertions {
                                     () ->
                                             new AssertionError(
                                                     "the saved world has no End dimension"));
-            final NoiseBasedChunkGenerator liveEnd =
-                    (NoiseBasedChunkGenerator)
-                            server.getLevel(Level.END).getChunkSource().getGenerator();
             final NoiseBasedChunkGenerator generator =
-                    new NoiseBasedChunkGenerator(
-                            liveEnd.getBiomeSource(),
-                            ((NoiseBasedChunkGenerator) savedEnd.generator()).generatorSettings());
+                    (NoiseBasedChunkGenerator) savedEnd.generator();
             final LevelStem endStem = new LevelStem(savedEnd.type(), generator);
             final ServerLevelData levelData =
                     new DerivedLevelData(
@@ -374,6 +423,17 @@ public final class FloodedEndAssertions {
                 helper.assertTrue(
                         loaded.endCity() instanceof EndCityAtSea == !expectedDry,
                         fresh.label() + " End city structure");
+                final Structure registeredCity =
+                        loaded.registries()
+                                .lookupOrThrow(Registries.STRUCTURE)
+                                .getOrThrow(
+                                        ResourceKey.create(
+                                                Registries.STRUCTURE,
+                                                Identifier.withDefaultNamespace("end_city")))
+                                .value();
+                helper.assertTrue(
+                        registeredCity instanceof EndCityAtSea == !expectedDry,
+                        fresh.label() + " End city in the loaded structure registry");
                 checkChunk(helper, level, fresh.label() + " phase", fresh);
                 for (final ChunkCheck old : kept) {
                     checkChunk(helper, level, fresh.label() + " phase", old);
@@ -393,7 +453,8 @@ public final class FloodedEndAssertions {
         final String current = EndPacks.pick(packs, EndPacks.DROWNED_PACK).getId();
         final var config =
                 new WorldDataConfiguration(
-                        new DataPackConfig(List.of("vanilla", legacy), List.of()),
+                        new DataPackConfig(
+                                List.of(BuiltInPackSource.VANILLA_ID, legacy), List.of()),
                         FeatureFlags.DEFAULT_FLAGS);
         final EndPacks.LoadedEnd loaded = EndPacks.load(server, packs, config, false);
         helper.assertTrue(
@@ -431,6 +492,67 @@ public final class FloodedEndAssertions {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 600)
+    public static void assertReloadResourcesAppliesEnableDisableAndRestartConfig(
+            final GameTestHelper helper) {
+        final MinecraftServer server = helper.getLevel().getServer();
+        final List<String> original = List.copyOf(server.getPackRepository().getSelectedIds());
+        final List<String> base = EndPacks.withoutOceanPacks(original);
+        final PackRepository packs = EndPacks.repository(server);
+        final String flooded = EndPacks.pick(packs, EndPacks.FLOODED_PACK).getId();
+        final String drowned = EndPacks.pick(packs, EndPacks.DROWNED_PACK).getId();
+        try {
+            server.reloadResources(
+                            EndPacks.withOceanPacks(server, base, List.of(EndPacks.DROWNED_PACK)))
+                    .join();
+            helper.assertTrue(
+                    server.getPackRepository().getSelectedIds().contains(drowned)
+                            && !server.getPackRepository().getSelectedIds().contains(flooded),
+                    "enabling drowned selects only drowned");
+            server.reloadResources(
+                            EndPacks.withOceanPacks(
+                                    server,
+                                    base,
+                                    List.of(EndPacks.DROWNED_PACK, EndPacks.FLOODED_PACK)))
+                    .join();
+            final List<String> selected = List.copyOf(server.getPackRepository().getSelectedIds());
+            helper.assertTrue(
+                    selected.indexOf(flooded) >= 0
+                            && selected.indexOf(drowned) > selected.indexOf(flooded),
+                    "enabling flooded after drowned still puts drowned last");
+            final WorldDataConfiguration produced = server.getWorldData().getDataConfiguration();
+            final DataPackConfig saved = produced.dataPacks();
+            helper.assertTrue(
+                    saved.getEnabled().indexOf(flooded) >= 0
+                            && saved.getEnabled().indexOf(drowned)
+                                    > saved.getEnabled().indexOf(flooded),
+                    "the saved configuration puts drowned after flooded");
+            final EndPacks.LoadedEnd restarted = EndPacks.load(server, packs, produced, false);
+            helper.assertValueEqual(
+                    EndOcean.of(restarted.endGenerator()).waterSurfaceY(),
+                    DROWNED_SURFACE_Y,
+                    "a restart from the reload configuration uses drowned sea level");
+            helper.assertTrue(
+                    restarted.endCity() instanceof EndCityAtSea,
+                    "a restart from the reload configuration keeps the flooded End city");
+            server.reloadResources(
+                            EndPacks.withOceanPacks(server, base, List.of(EndPacks.DROWNED_PACK)))
+                    .join();
+            final DataPackConfig afterDisable =
+                    server.getWorldData().getDataConfiguration().dataPacks();
+            helper.assertTrue(
+                    afterDisable.getEnabled().contains(drowned)
+                            && !afterDisable.getEnabled().contains(flooded),
+                    "disabling flooded removes it from the saved selection");
+            helper.assertTrue(
+                    afterDisable.getDisabled().contains(flooded),
+                    "disabling flooded marks it disabled in the saved configuration");
+        } finally {
+            server.reloadResources(original).join();
+        }
+        helper.succeed();
+    }
+
     private static String lastSelected(final PackRepository packs) {
         String last = "";
         for (final Pack pack : packs.getSelectedPacks()) {
@@ -439,7 +561,8 @@ public final class FloodedEndAssertions {
         return last;
     }
 
-    @SuppressWarnings("deprecation") // deprecated-api: PrimaryLevelData.parse needs this field (PrimaryLevelData.java:94-98, 26.3)
+    @SuppressWarnings("deprecation") // deprecated-api: PrimaryLevelData.parse needs this field
+    // (PrimaryLevelData.java:94-98, 26.3)
     private static void saveLevelConfig(
             final MinecraftServer server,
             final LevelStorageSource.LevelStorageAccess access,

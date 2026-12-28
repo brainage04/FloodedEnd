@@ -26,9 +26,10 @@ low at the right edge.
 
 **World.** The mod's own dedicated Fabric server, world `FloodProbe`
 (`level-name=FloodProbe`, `level-seed=1234567890`, `level-type=normal`), dimension
-`minecraft:the_end`. FloodedEnd raises the End's sea level to 58, so the
-water surface sits at y=57. This is the world the mod generates in
-`fabric/run/server/FloodProbe`, copied byte-for-byte into the capture runtime as
+`minecraft:the_end`. This capture predates the opt-in packs and used FloodedEnd's sea level 58, so
+the water surface sits at y=57. To generate the same world with the current mod, enable the
+`flooded_end` data pack before creating the world. The world the mod generated in
+`fabric/run/server/FloodProbe` is copied byte-for-byte into the capture runtime as
 `runtime/saves/Flooded End`.
 
 **Subject.** The chosen moored End ship: origin `[1136, 54, 1328]`, 29x24x13,

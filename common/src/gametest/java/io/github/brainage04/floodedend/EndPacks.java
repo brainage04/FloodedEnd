@@ -21,6 +21,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.WorldLoader;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.BuiltInPackSource;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.server.packs.repository.ServerPacksSource;
@@ -28,13 +29,16 @@ import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.util.Util;
 import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.DataPackConfig;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.WorldDimensions;
+import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.storage.LevelResource;
@@ -75,6 +79,24 @@ final class EndPacks {
                 || id.equals("mod/" + FloodedEnd.MOD_ID + ":resourcepacks/" + name);
     }
 
+    static boolean isOceanPack(final String id) {
+        return matches(id, FLOODED_PACK) || matches(id, DROWNED_PACK);
+    }
+
+    static List<String> withoutOceanPacks(final List<String> ids) {
+        return ids.stream().filter(id -> !isOceanPack(id)).toList();
+    }
+
+    static List<String> withOceanPacks(
+            final MinecraftServer server, final List<String> base, final List<String> names) {
+        final PackRepository packs = repository(server);
+        final List<String> selected = new ArrayList<>(base);
+        for (final String name : names) {
+            selected.add(pick(packs, name).getId());
+        }
+        return selected;
+    }
+
     static Pack pick(final PackRepository packs, final String name) {
         return packs.getAvailablePacks().stream()
                 .filter(pack -> matches(pack.getId(), name))
@@ -85,7 +107,7 @@ final class EndPacks {
     static WorldDataConfiguration config(
             final PackRepository packs, final List<String> enabled, final List<String> disabled) {
         final List<Pack> selected = new ArrayList<>();
-        selected.add(Objects.requireNonNull(packs.getPack("vanilla")));
+        selected.add(Objects.requireNonNull(packs.getPack(BuiltInPackSource.VANILLA_ID)));
         for (final String name : enabled) {
             final Pack pack = pick(packs, name);
             pack.getDefaultPosition().insert(selected, pack, Pack::selectionConfig, false);
@@ -135,6 +157,27 @@ final class EndPacks {
     static String legacyDrownedId(final PackRepository packs) {
         final String current = pick(packs, DROWNED_PACK).getId();
         return current.substring(0, current.length() - DROWNED_PACK.length()) + "drowned";
+    }
+
+    static Structure.GenerationContext context(
+            final LoadedEnd loaded, final ServerLevel end, final long seed) {
+        final NoiseBasedChunkGenerator generator = (NoiseBasedChunkGenerator) loaded.endGenerator();
+        final RandomState randomState =
+                RandomState.create(
+                        loaded.registries().lookupOrThrow(Registries.NOISE),
+                        end.getSeed(),
+                        generator.generatorSettings().value());
+        return new Structure.GenerationContext(
+                loaded.registries(),
+                generator,
+                generator.getBiomeSource(),
+                randomState.createClimateSampler(SamplerContext.builder().enableCaches().build()),
+                randomState,
+                end.getStructureTemplateManager(),
+                seed,
+                new ChunkPos(0, 0),
+                end,
+                biome -> true);
     }
 
     static NoiseGeneratorSettings flooded(final ServerLevel end) {

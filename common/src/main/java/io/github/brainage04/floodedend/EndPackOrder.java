@@ -25,10 +25,6 @@ public final class EndPackOrder {
         return isPack(packId, FloodedEnd.DROWNED_PACK);
     }
 
-    /**
-     * Fabric names a built-in pack {@code floodedend:<name>}. NeoForge prefixes the mod and the
-     * resource folder, {@code mod/floodedend:resourcepacks/<name>}.
-     */
     private static boolean isPack(final String packId, final String packName) {
         return packId.equals(FloodedEnd.MOD_ID + ":" + packName)
                 || packId.equals("mod/" + FloodedEnd.MOD_ID + ":resourcepacks/" + packName);
@@ -38,7 +34,6 @@ public final class EndPackOrder {
         return isPack(packId, LEGACY_DROWNED_PACK);
     }
 
-    /** A world saved while the drowned pack was named {@code drowned} still finds it. */
     public static WorldDataConfiguration migrateLegacy(final WorldDataConfiguration configuration) {
         final DataPackConfig packs = configuration.dataPacks();
         final List<String> enabled = migrateLegacy(packs.getEnabled());
@@ -71,7 +66,6 @@ public final class EndPackOrder {
         return drownedAfterFlooded(new ArrayList<>(packIds), Function.identity());
     }
 
-    /** Only their two places swap; every other pack keeps its place. */
     public static <T> List<T> drownedAfterFlooded(
             final List<T> packs, final Function<T, String> idOf) {
         int flooded = -1;

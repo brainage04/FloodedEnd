@@ -16,8 +16,7 @@ import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 public final class EndShipMooring {
-    private static final Identifier SHIP_TEMPLATE =
-            Identifier.withDefaultNamespace("end_city/ship");
+    static final Identifier SHIP_TEMPLATE = Identifier.withDefaultNamespace("end_city/ship");
     private static final int SHIP_DRAFT = 3;
 
     /**

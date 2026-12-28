@@ -324,21 +324,38 @@ public final class FloodedEndBehaviorAssertions {
     @ServerGameTest(maxTicks = 100)
     public static void assertSmallEndIslandsKeepOutOfShips(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
-        assertIslandAgainstShip(helper, end, end.getChunkSource().getGenerator(), true);
+        assertIslandAgainstShip(helper, end, end.getChunkSource().getGenerator(), true, 150);
     }
 
     /** A dry End has no moored ships, so its small islands keep vanilla's free growth. */
     @ServerGameTest(maxTicks = 100)
     public static void assertDryEndIslandsGrowThroughStructures(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
-        assertIslandAgainstShip(helper, end, EndPacks.generator(end, EndPacks.dry(end)), false);
+        assertIslandAgainstShip(
+                helper, end, EndPacks.generator(end, EndPacks.dry(end)), false, 150);
+    }
+
+    /**
+     * A moored ship saved before its pack was disabled is still in its chunk after a restart, so a
+     * dry End's small islands must keep out of that saved ship.
+     */
+    @ServerGameTest(maxTicks = 100)
+    public static void assertDryEndKeepsOutPreviouslyMooredShip(final GameTestHelper helper) {
+        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+        assertIslandAgainstShip(
+                helper,
+                end,
+                EndPacks.generator(end, EndPacks.dry(end)),
+                true,
+                FloodedEndAssertions.FLOODED_SURFACE_Y - 4);
     }
 
     private static void assertIslandAgainstShip(
             final GameTestHelper helper,
             final ServerLevel end,
             final ChunkGenerator generator,
-            final boolean keptOut) {
+            final boolean keptOut,
+            final int shipY) {
         final RegistryAccess access = end.registryAccess();
         final Structure city = cityStructure(access);
         final Feature island = islandFeature(access);
@@ -348,7 +365,7 @@ public final class FloodedEndBehaviorAssertions {
         final StructurePlaceSettings settings =
                 new StructurePlaceSettings().setIgnoreEntities(true);
         // Far above the End's terrain and clear of the GameTest structures.
-        final BlockPos position = new BlockPos(20000, 150, 20000);
+        final BlockPos position = new BlockPos(20000, shipY, 20000);
         final ChunkPos chunkPos =
                 new ChunkPos(
                         SectionPos.blockToSectionCoord(position.getX()),
