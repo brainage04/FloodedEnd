@@ -23,7 +23,6 @@ import net.minecraft.world.level.storage.LevelStorageSource;
  * ship generation.
  */
 final class RestartFixtureServer extends MinecraftServer {
-    private final WorldStem stem;
     private final LocalSampleLogger sampleLogger = new LocalSampleLogger(4);
 
     RestartFixtureServer(
@@ -43,12 +42,7 @@ final class RestartFixtureServer extends MinecraftServer {
                 LoggingLevelLoadListener.forDedicatedServer(),
                 false,
                 new NotificationManager());
-        this.stem = stem;
         this.setPlayerList(host.getPlayerList());
-    }
-
-    void closeStem() {
-        this.stem.close();
     }
 
     @Override

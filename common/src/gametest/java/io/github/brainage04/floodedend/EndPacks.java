@@ -1,6 +1,7 @@
 package io.github.brainage04.floodedend;
 
 import com.google.gson.JsonParser;
+import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.Lifecycle;
 import java.io.IOException;
@@ -9,7 +10,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.Holder;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.RegistrationInfo;
 import net.minecraft.core.Registry;
@@ -33,8 +36,8 @@ import net.minecraft.util.Util;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.DataPackConfig;
-import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
@@ -48,7 +51,7 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.storage.LevelDataAndDimensions;
 import net.minecraft.world.level.storage.LevelResource;
-import net.minecraft.world.level.storage.PrimaryLevelData;
+import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraft.world.level.validation.DirectoryValidator;
 
 /**
@@ -177,6 +180,16 @@ final class EndPacks {
             final ServerLevel end,
             final long seed,
             final ChunkPos chunkPos) {
+        return context(registries, generator, end, seed, chunkPos, biome -> true);
+    }
+
+    static Structure.GenerationContext context(
+            final RegistryAccess registries,
+            final ChunkGenerator generator,
+            final ServerLevel end,
+            final long seed,
+            final ChunkPos chunkPos,
+            final Predicate<Holder<Biome>> validBiome) {
         final NoiseBasedChunkGenerator noise = (NoiseBasedChunkGenerator) generator;
         final RandomState randomState =
                 RandomState.create(
@@ -193,7 +206,7 @@ final class EndPacks {
                 seed,
                 chunkPos,
                 end,
-                biome -> true);
+                validBiome);
     }
 
     static NoiseGeneratorSettings flooded(final ServerLevel end) {
@@ -297,9 +310,12 @@ final class EndPacks {
      * Builds a server world fixture from the selected packs with structure generation on and the
      * selected pack registries attached to its levels.
      */
-    static FixtureStem stem(final MinecraftServer host, final WorldDataConfiguration config) {
+    static FixtureStem stem(
+            final MinecraftServer host,
+            final WorldDataConfiguration config,
+            final LevelStorageSource.LevelStorageAccess access,
+            final Dynamic<?> levelDataTag) {
         final PackRepository packs = repository(host);
-        final long seed = host.getWorldGenSettings().options().seed();
         final CompletableFuture<WorldStem> future =
                 Util.blockUntilDone(
                         mainExecutor ->
@@ -310,37 +326,34 @@ final class EndPacks {
                                                 Commands.CommandSelection.DEDICATED,
                                                 LevelBasedPermissionSet.OWNER),
                                         context -> {
-                                            final Registry<LevelStem> noDatapackDimensions =
-                                                    new MappedRegistry<>(
-                                                                    Registries.LEVEL_STEM,
-                                                                    Lifecycle.stable())
-                                                            .freeze();
-                                            final WorldDimensions dimensions =
-                                                    context.datapackWorldRegistries()
-                                                            .lookupOrThrow(Registries.WORLD_PRESET)
-                                                            .getOrThrow(WorldPresets.NORMAL)
-                                                            .value()
-                                                            .createWorldDimensions();
-                                            final WorldDimensions.Complete complete =
-                                                    dimensions.bake(noDatapackDimensions);
-                                            final LevelSettings settings =
-                                                    host.getWorldData()
-                                                            .getLevelSettings()
-                                                            .withDataConfiguration(config);
-                                            final PrimaryLevelData levelData =
-                                                    new PrimaryLevelData(
-                                                            settings,
-                                                            complete.specialWorldProperty(),
-                                                            complete.lifecycle());
+                                            final Registry<LevelStem> datapackDimensions =
+                                                    context.datapackDimensions()
+                                                            .lookupOrThrow(Registries.LEVEL_STEM);
+                                            final LevelDataAndDimensions worldData =
+                                                    LevelStorageSource.getLevelDataAndDimensions(
+                                                            access,
+                                                            levelDataTag,
+                                                            context.dataConfiguration(),
+                                                            datapackDimensions,
+                                                            context.datapackWorldRegistries());
+                                            final LevelDataAndDimensions.WorldDataAndGenSettings
+                                                    saved = worldData.worldDataAndGenSettings();
+                                            final WorldGenSettings genSettings =
+                                                    new WorldGenSettings(
+                                                            new WorldOptions(
+                                                                    saved.genSettings()
+                                                                            .options()
+                                                                            .seed(),
+                                                                    true,
+                                                                    false),
+                                                            saved.genSettings().dimensions());
                                             return new WorldLoader.DataLoadOutput<>(
                                                     new LevelDataAndDimensions
                                                             .WorldDataAndGenSettings(
-                                                            levelData,
-                                                            new WorldGenSettings(
-                                                                    new WorldOptions(
-                                                                            seed, true, false),
-                                                                    dimensions)),
-                                                    complete.dimensionsRegistryAccess());
+                                                            saved.data(), genSettings),
+                                                    worldData
+                                                            .dimensions()
+                                                            .dimensionsRegistryAccess());
                                         },
                                         WorldStem::new,
                                         Util.backgroundExecutor(),

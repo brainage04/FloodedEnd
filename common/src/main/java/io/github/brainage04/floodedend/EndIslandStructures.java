@@ -4,6 +4,7 @@ import io.github.brainage04.floodedend.mixin.TemplateStructurePieceAccessor;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.WorldGenRegion;
@@ -14,6 +15,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
@@ -114,6 +116,53 @@ public final class EndIslandStructures {
         }
 
         return new KeepOut(boxes, beyondTheScan(level, chunkX, chunkZ, flooded));
+    }
+
+    /**
+     * Resolves an old chunk's references when it resumes dry terrain generation. At this point the
+     * referenced start chunks are still inside the generation region, so a legacy moored ship can
+     * be recorded before an island reaches the chunk. The result is saved with the chunk.
+     */
+    @SuppressWarnings("deprecation")
+    public static void resolveLegacyReferences(
+            final WorldGenRegion region, final ChunkAccess chunk) {
+        if (!(chunk instanceof MooredChunkReferences marks)
+                || marks.floodedend$referencesChecked()) {
+            return;
+        }
+        final ChunkPos pos = chunk.getPos();
+        final int distance = ChunkStatus.MAX_STRUCTURE_DISTANCE;
+        boolean resolved = true;
+        for (final Map.Entry<Structure, LongSet> entry : chunk.getAllReferences().entrySet()) {
+            for (final long start : entry.getValue()) {
+                final int startX = ChunkPos.getX(start);
+                final int startZ = ChunkPos.getZ(start);
+                if (Math.abs(startX - pos.x()) > distance
+                        || Math.abs(startZ - pos.z()) > distance) {
+                    continue;
+                }
+                if (!region.hasChunk(startX, startZ)) {
+                    resolved = false;
+                    continue;
+                }
+                final ChunkAccess startChunk =
+                        region.getChunk(startX, startZ, ChunkStatus.STRUCTURE_STARTS, false);
+                if (startChunk == null) {
+                    resolved = false;
+                    continue;
+                }
+                final StructureStart structureStart =
+                        startChunk.getStartForStructure(entry.getKey());
+                if (structureStart != null
+                        && structureStart.isValid()
+                        && hasMooredShip(startChunk, structureStart)) {
+                    marks.floodedend$addMooredReference(start);
+                }
+            }
+        }
+        if (resolved && !chunk.getAllReferences().isEmpty()) {
+            marks.floodedend$setReferencesChecked();
+        }
     }
 
     public static boolean hasMooredShip(final ChunkAccess chunk, final StructureStart start) {

@@ -8,6 +8,7 @@
   "mixins": [
     "ChunkAccessMixin",
     "ChunkGeneratorMixin",
+    "ChunkStatusTasksMixin",
     "EndCityPieceMixin",
     "EndIslandFeatureMixin",
     "ImposterProtoChunkMixin",

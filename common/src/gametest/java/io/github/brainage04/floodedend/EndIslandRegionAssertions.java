@@ -192,6 +192,25 @@ public final class EndIslandRegionAssertions {
             final ChunkAccess vanillaDry = fullChunk(end, writtenPos, legacyTag.copy());
             removeWater((LevelChunk) vanillaDry, end);
             helper.assertTrue(!containsWater(vanillaDry), "the vanilla fixture has no water");
+            final CompoundTag preTerrainTag = legacyTag.copy();
+            preTerrainTag.putString("Status", ChunkStatus.STRUCTURE_REFERENCES.getName());
+            final ChunkAccess preTerrain = fullChunk(end, writtenPos, preTerrainTag);
+            removeWater(preTerrain, end);
+            final WorldGenRegion preTerrainRegion =
+                    region(
+                            end,
+                            biome,
+                            writtenPos,
+                            ChunkPyramid.GENERATION_PYRAMID.getStepTo(ChunkStatus.TERRAIN),
+                            preTerrain,
+                            startPos,
+                            startChunk);
+            EndIslandStructures.resolveLegacyReferences(preTerrainRegion, preTerrain);
+            final MooredChunkReferences preTerrainMarks = (MooredChunkReferences) preTerrain;
+            helper.assertTrue(
+                    preTerrainMarks.floodedend$referencesChecked()
+                            && preTerrainMarks.floodedend$isMooredReference(startPos.pack()),
+                    "a resumed pre-terrain legacy chunk resolves its moored ship reference");
             writtenChunk.setAllStarts(Map.of());
             writtenChunk.setAllReferences(Map.of());
             startChunk.setStartForStructure(
@@ -233,6 +252,7 @@ public final class EndIslandRegionAssertions {
                             protoRestored,
                             fullRestored,
                             legacy,
+                            preTerrain,
                             new ImposterProtoChunk((LevelChunk) fullRestored, true))) {
                 final List<BlockState> hullBefore = hullStates(written, hull);
                 int hullBlocks = 0;
@@ -434,7 +454,7 @@ public final class EndIslandRegionAssertions {
         return false;
     }
 
-    private static void removeWater(final LevelChunk chunk, final ServerLevel level) {
+    private static void removeWater(final ChunkAccess chunk, final ServerLevel level) {
         final LevelChunkSection[] sections = chunk.getSections();
         for (int index = 0; index < sections.length; index++) {
             final LevelChunkSection old = sections[index];
