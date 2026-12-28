@@ -345,6 +345,128 @@ public final class EndIslandRegionAssertions {
     }
 
     @ServerGameTest(maxTicks = 200)
+    public static void customEndCityRegistrationKeepsShipOutOfIsland(final GameTestHelper helper) {
+        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+        final RegistryAccess access = end.registryAccess();
+        final Structure city =
+                access.lookupOrThrow(Registries.STRUCTURE)
+                        .getOrThrow(
+                                ResourceKey.create(
+                                        Registries.STRUCTURE,
+                                        Identifier.withDefaultNamespace("end_city")))
+                        .value();
+        final Structure customCity =
+                new EndCityAtSea(
+                        new Structure.StructureSettings(
+                                city.biomes(),
+                                city.spawnOverrides(),
+                                city.step(),
+                                city.terrainAdaptation()));
+        final Feature island =
+                access.lookupOrThrow(Registries.FEATURE)
+                        .getOrThrow(
+                                ResourceKey.create(
+                                        Registries.FEATURE,
+                                        Identifier.withDefaultNamespace("end_island")))
+                        .value();
+        final Holder<Biome> biome =
+                access.lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.THE_END);
+        final ChunkStep step = ChunkPyramid.GENERATION_PYRAMID.getStepTo(ChunkStatus.FEATURES);
+        final ChunkPos islandPos = new ChunkPos(33000, 1270);
+        final ChunkPos writtenPos = new ChunkPos(islandPos.x() + 1, islandPos.z());
+        final ChunkPos startPos =
+                new ChunkPos(writtenPos.x() + ChunkStatus.MAX_STRUCTURE_DISTANCE, writtenPos.z());
+        final ChunkAccess islandChunk = end.getChunk(islandPos.x(), islandPos.z());
+        final ChunkAccess writtenChunk = end.getChunk(writtenPos.x(), writtenPos.z());
+        final ChunkAccess startChunk = end.getChunk(startPos.x(), startPos.z());
+        final Map<Structure, StructureStart> oldIslandStarts =
+                new HashMap<>(islandChunk.getAllStarts());
+        final Map<Structure, LongSet> oldIslandReferences = copyReferences(islandChunk);
+        final Map<Structure, StructureStart> oldWrittenStarts =
+                new HashMap<>(writtenChunk.getAllStarts());
+        final Map<Structure, LongSet> oldWrittenReferences = copyReferences(writtenChunk);
+        final Map<Structure, StructureStart> oldStartStarts =
+                new HashMap<>(startChunk.getAllStarts());
+        final Map<Structure, LongSet> oldStartReferences = copyReferences(startChunk);
+        islandChunk.setAllStarts(Map.of());
+        islandChunk.setAllReferences(Map.of());
+        writtenChunk.setAllStarts(Map.of());
+        writtenChunk.setAllReferences(Map.of());
+        final EndCityPieces.EndCityPiece piece =
+                new EndCityPieces.EndCityPiece(
+                        end.getStructureTemplateManager(),
+                        "ship",
+                        new BlockPos(writtenPos.getMinBlockX(), 54, writtenPos.getMinBlockZ()),
+                        Rotation.NONE,
+                        true);
+        final BoundingBox hull = piece.getBoundingBox();
+        final StructureTemplate ship =
+                end.getStructureTemplateManager()
+                        .getOrCreate(Identifier.withDefaultNamespace("end_city/ship"));
+        final StructurePlaceSettings settings =
+                new StructurePlaceSettings().setIgnoreEntities(true);
+        final BlockPos islandOrigin =
+                new BlockPos(
+                        writtenPos.getMinBlockX() - 1,
+                        hull.minY() + 4,
+                        writtenPos.getMinBlockZ() + 8);
+        try {
+            ship.placeInWorld(
+                    end,
+                    piece.templatePosition(),
+                    piece.templatePosition(),
+                    settings,
+                    RandomSource.create(1),
+                    2);
+            startChunk.setStartForStructure(
+                    customCity,
+                    new StructureStart(
+                            customCity, startPos, 0, new PiecesContainer(List.of(piece))));
+            createReferences(
+                    end,
+                    end.getChunkSource().getGenerator(),
+                    writtenPos,
+                    writtenChunk,
+                    startPos,
+                    startChunk);
+            final MooredChunkReferences marks = (MooredChunkReferences) writtenChunk;
+            helper.assertTrue(
+                    marks.floodedend$referencesChecked()
+                            && marks.floodedend$isMooredReference(startPos.pack()),
+                    "a custom End city registration records its moored ship reference");
+            final List<BlockState> before = hullStates(writtenChunk, hull);
+            final WorldGenRegion region =
+                    region(end, biome, islandPos, step, islandChunk, writtenPos, writtenChunk);
+            island.place(
+                    region,
+                    EndPacks.generator(end, EndPacks.dry(end)),
+                    RandomSource.create(2),
+                    islandOrigin);
+            final List<BlockState> after = hullStates(writtenChunk, hull);
+            int changes = 0;
+            for (int i = 0; i < before.size(); i++) {
+                if (!before.get(i).equals(after.get(i))) {
+                    changes++;
+                }
+            }
+            helper.assertTrue(
+                    changes == 0,
+                    "a dry island leaves a custom End city's moored ship alone, but "
+                            + changes
+                            + " blocks changed");
+        } finally {
+            clear(end, hull.inflatedBy(14));
+            islandChunk.setAllStarts(oldIslandStarts);
+            islandChunk.setAllReferences(oldIslandReferences);
+            writtenChunk.setAllStarts(oldWrittenStarts);
+            writtenChunk.setAllReferences(oldWrittenReferences);
+            startChunk.setAllStarts(oldStartStarts);
+            startChunk.setAllReferences(oldStartReferences);
+        }
+        helper.succeed();
+    }
+
+    @ServerGameTest(maxTicks = 200)
     public static void overworldReferencesGetNoMooredMetadata(final GameTestHelper helper) {
         final ServerLevel overworld = helper.getLevel().getServer().overworld();
         final RegistryAccess access = overworld.registryAccess();

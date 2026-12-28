@@ -4,9 +4,7 @@ import io.github.brainage04.floodedend.EndIslandStructures;
 import io.github.brainage04.floodedend.EndOcean;
 import io.github.brainage04.floodedend.MooredChunkReferences;
 import it.unimi.dsi.fastutil.longs.LongSet;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
+import java.util.Map;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
@@ -34,18 +32,13 @@ public abstract class ChunkGeneratorMixin {
         }
 
         final MooredChunkReferences marks = (MooredChunkReferences) centerChunk;
-        final Structure endCity =
-                level.registryAccess()
-                        .lookupOrThrow(Registries.STRUCTURE)
-                        .getValue(
-                                ResourceKey.create(
-                                        Registries.STRUCTURE,
-                                        Identifier.withDefaultNamespace("end_city")));
         final ChunkPos center = centerChunk.getPos();
         final int maxX = center.getMaxBlockX();
         final int maxZ = center.getMaxBlockZ();
-        for (final LongSet references : centerChunk.getAllReferences().values()) {
-            for (final long reference : references) {
+        for (final Map.Entry<Structure, LongSet> entry :
+                centerChunk.getAllReferences().entrySet()) {
+            final Structure structure = entry.getKey();
+            for (final long reference : entry.getValue()) {
                 final int startX = ChunkPos.getX(reference);
                 final int startZ = ChunkPos.getZ(reference);
                 if (level instanceof WorldGenRegion region && !region.hasChunk(startX, startZ)) {
@@ -58,18 +51,14 @@ public abstract class ChunkGeneratorMixin {
                     continue;
                 }
 
-                for (final StructureStart start : startChunk.getAllStarts().values()) {
-                    if (start.getStructure() == endCity
-                            && start.isValid()
-                            && start.getBoundingBox()
-                                    .intersects(
-                                            center.getMinBlockX(),
-                                            center.getMinBlockZ(),
-                                            maxX,
-                                            maxZ)
-                            && EndIslandStructures.hasMooredShip(startChunk, start)) {
-                        marks.floodedend$addMooredReference(reference);
-                    }
+                final StructureStart start = startChunk.getStartForStructure(structure);
+                if (start != null
+                        && start.isValid()
+                        && start.getBoundingBox()
+                                .intersects(
+                                        center.getMinBlockX(), center.getMinBlockZ(), maxX, maxZ)
+                        && EndIslandStructures.hasMooredShip(startChunk, start)) {
+                    marks.floodedend$addMooredReference(reference);
                 }
             }
         }
