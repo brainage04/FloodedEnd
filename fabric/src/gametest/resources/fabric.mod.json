@@ -9,8 +9,5 @@
 		"fabric-gametest": [
 			"io.github.brainage04.floodedend.gametest.FabricServerGameTests"
 		]
-	},
-	"mixins": [
-		"floodedend-pictures.mixins.json"
-	]
+	}
 }

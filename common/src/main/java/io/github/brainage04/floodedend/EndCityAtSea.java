@@ -47,6 +47,15 @@ public final class EndCityAtSea extends Structure {
 
     @Override
     protected Optional<GenerationStub> findGenerationPoint(final GenerationContext context) {
+        return generationPoint(context, false);
+    }
+
+    public static Optional<GenerationStub> floodedGenerationPoint(final GenerationContext context) {
+        return generationPoint(context, true);
+    }
+
+    private static Optional<GenerationStub> generationPoint(
+            final GenerationContext context, final boolean requireFlooded) {
         final int x = context.chunkPos().getBlockX(CHUNK_PLACEMENT_OFFSET);
         final int z = context.chunkPos().getBlockZ(CHUNK_PLACEMENT_OFFSET);
         // Vanilla 26.3's cheap biome check, before any heightmap is sampled.
@@ -55,6 +64,9 @@ public final class EndCityAtSea extends Structure {
         }
 
         final EndOcean ocean = EndOcean.of(context.chunkGenerator());
+        if (requireFlooded && !ocean.flooded()) {
+            return Optional.empty();
+        }
         final Rotation rotation = Rotation.getRandom(context.random());
         final int groundY = lowestGroundY(context, x, z, rotation, ocean);
         if (groundY < MINIMUM_GROUND_Y) {
@@ -65,7 +77,7 @@ public final class EndCityAtSea extends Structure {
         return Optional.of(
                 new GenerationStub(
                         origin,
-                        builder -> this.generatePieces(builder, origin, rotation, context, ocean)));
+                        builder -> generatePieces(builder, origin, rotation, context, ocean)));
     }
 
     /**
@@ -103,7 +115,7 @@ public final class EndCityAtSea extends Structure {
                         x, z, heightmap, context.heightAccessor(), context.randomState());
     }
 
-    private void generatePieces(
+    private static void generatePieces(
             final StructurePiecesBuilder builder,
             final BlockPos origin,
             final Rotation rotation,
