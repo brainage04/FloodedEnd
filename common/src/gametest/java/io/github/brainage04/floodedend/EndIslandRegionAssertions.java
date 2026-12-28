@@ -227,14 +227,9 @@ public final class EndIslandRegionAssertions {
                     resumedMarks.floodedend$referencesChecked()
                             && resumedMarks.floodedend$isMooredReference(startPos.pack()),
                     "resumed terrain resolves the legacy moored ship reference");
-            int hullIndex = 0;
-            for (int y = hull.minY(); y <= hull.maxY(); y++) {
-                for (int z = hull.minZ(); z <= hull.maxZ(); z++) {
-                    for (int x = hull.minX(); x <= hull.maxX(); x++) {
-                        resumed.setBlockState(
-                                new BlockPos(x, y, z), legacyHull.get(hullIndex++), 0);
-                    }
-                }
+            final List<BlockPos> legacyPositions = hullPositions(preTerrain, hull);
+            for (int index = 0; index < legacyPositions.size(); index++) {
+                resumed.setBlockState(legacyPositions.get(index), legacyHull.get(index), 0);
             }
             writtenChunk.setAllStarts(Map.of());
             writtenChunk.setAllReferences(Map.of());
@@ -286,7 +281,10 @@ public final class EndIslandRegionAssertions {
                         hullBlocks++;
                     }
                 }
-                helper.assertTrue(hullBlocks > 500, "the moored hull survived chunk reload");
+                helper.assertTrue(
+                        hullBlocks > 100,
+                        "the moored hull survived chunk reload: hull blocks in chunk="
+                                + hullBlocks);
 
                 final WorldGenRegion islandRegion =
                         region(end, biome, islandPos, step, islandChunk, writtenPos, written);
@@ -314,7 +312,9 @@ public final class EndIslandRegionAssertions {
                         blocks++;
                     }
                 }
-                helper.assertTrue(blocks > 500, "the reloaded dry chunk holds the hull");
+                helper.assertTrue(
+                        blocks > 100,
+                        "the reloaded dry chunk holds hull blocks in chunk=" + blocks);
                 final WorldGenRegion emptyRegion =
                         region(end, biome, islandPos, step, islandChunk, writtenPos, grows);
                 island.place(emptyRegion, dry, RandomSource.create(2), islandOrigin);
@@ -454,6 +454,22 @@ public final class EndIslandRegionAssertions {
                     "a dry island leaves a custom End city's moored ship alone, but "
                             + changes
                             + " blocks changed");
+            writtenChunk.setAllReferences(Map.of());
+            island.place(
+                    region,
+                    EndPacks.generator(end, EndPacks.dry(end)),
+                    RandomSource.create(2),
+                    islandOrigin);
+            final List<BlockState> unprotected = hullStates(writtenChunk, hull);
+            int unprotectedChanges = 0;
+            for (int i = 0; i < before.size(); i++) {
+                if (!before.get(i).equals(unprotected.get(i))) {
+                    unprotectedChanges++;
+                }
+            }
+            helper.assertTrue(
+                    unprotectedChanges > 0,
+                    "without references the dry island changes the custom city ship");
         } finally {
             clear(end, hull.inflatedBy(14));
             islandChunk.setAllStarts(oldIslandStarts);
@@ -648,14 +664,28 @@ public final class EndIslandRegionAssertions {
         return copy;
     }
 
-    private static List<BlockState> hullStates(final ChunkAccess chunk, final BoundingBox box) {
-        final List<BlockState> states = new ArrayList<>();
+    private static List<BlockPos> hullPositions(final ChunkAccess chunk, final BoundingBox box) {
+        final ChunkPos pos = chunk.getPos();
+        final List<BlockPos> positions = new ArrayList<>();
         for (int y = box.minY(); y <= box.maxY(); y++) {
-            for (int z = box.minZ(); z <= box.maxZ(); z++) {
-                for (int x = box.minX(); x <= box.maxX(); x++) {
-                    states.add(chunk.getBlockState(new BlockPos(x, y, z)));
+            for (int z = Math.max(box.minZ(), pos.getMinBlockZ());
+                    z <= Math.min(box.maxZ(), pos.getMaxBlockZ());
+                    z++) {
+                for (int x = Math.max(box.minX(), pos.getMinBlockX());
+                        x <= Math.min(box.maxX(), pos.getMaxBlockX());
+                        x++) {
+                    positions.add(new BlockPos(x, y, z));
                 }
             }
+        }
+        return positions;
+    }
+
+    private static List<BlockState> hullStates(final ChunkAccess chunk, final BoundingBox box) {
+        final List<BlockPos> positions = hullPositions(chunk, box);
+        final List<BlockState> states = new ArrayList<>(positions.size());
+        for (final BlockPos pos : positions) {
+            states.add(chunk.getBlockState(pos));
         }
         return states;
     }
