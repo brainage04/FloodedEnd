@@ -530,6 +530,28 @@ public final class EndIslandRegionAssertions {
                             .getLongArray("FloodedEndMooredReferences")
                             .isEmpty(),
                     "an unrelated dimension receives no moored metadata");
+            final BlockPos waterPos =
+                    new BlockPos(centerPos.getMinBlockX() + 8, 64, centerPos.getMinBlockZ() + 8);
+            final BlockState oldState = overworld.getBlockState(waterPos);
+            overworld.setBlock(waterPos, Blocks.WATER.defaultBlockState(), 2);
+            final CompoundTag wetTag;
+            try {
+                wetTag = SerializableChunkData.copyOf(overworld, centerChunk).write();
+            } finally {
+                overworld.setBlock(waterPos, oldState, 2);
+            }
+            final SerializableChunkData wetData =
+                    SerializableChunkData.parse(
+                            overworld, overworld.palettedContainerFactory(), wetTag);
+            final ProtoChunk read =
+                    wetData.read(
+                            overworld,
+                            overworld.getPoiManager(),
+                            new RegionStorageInfo("floodedend-test", Level.OVERWORLD, "chunk"),
+                            centerPos);
+            helper.assertTrue(
+                    ((MooredChunkReferences) read).floodedend$legacyFloodWaterLevels().length == 0,
+                    "an Overworld chunk keeps no legacy End water evidence");
         } finally {
             centerChunk.setAllStarts(oldCenterStarts);
             centerChunk.setAllReferences(oldCenterReferences);

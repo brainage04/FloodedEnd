@@ -452,11 +452,13 @@ public final class FloodedEndBehaviorAssertions {
             ship.placeInWorld(end, position, position, settings, RandomSource.create(1), 2);
             if (waterPos != null) {
                 end.setBlock(waterPos, Blocks.WATER.defaultBlockState(), 2);
-                EndIslandStructures.recordLegacyFloodWater(chunk);
             }
             chunk.setStartForStructure(
                     city,
                     new StructureStart(city, chunkPos, 0, new PiecesContainer(List.of(piece))));
+            if (waterPos != null) {
+                EndIslandStructures.recordLegacyFloodWater(chunk);
+            }
             if (reloadAfterStart) {
                 end.getServer()
                         .reloadResources(

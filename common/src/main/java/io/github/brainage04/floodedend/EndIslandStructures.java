@@ -1,6 +1,7 @@
 package io.github.brainage04.floodedend;
 
 import io.github.brainage04.floodedend.mixin.TemplateStructurePieceAccessor;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.List;
@@ -196,7 +197,7 @@ public final class EndIslandStructures {
         if (!(chunk instanceof MooredChunkReferences marks)) {
             return;
         }
-        final List<Long> levels = new ArrayList<>();
+        final LongArrayList levels = new LongArrayList();
         final int minSectionY = chunk.getMinSectionY();
         for (int index = 0; index < chunk.getSections().length; index++) {
             final LevelChunkSection section = chunk.getSection(index);
@@ -209,7 +210,7 @@ public final class EndIslandStructures {
                 for (int z = 0; z < SectionPos.SECTION_SIZE && !found; z++) {
                     for (int x = 0; x < SectionPos.SECTION_SIZE; x++) {
                         if (section.getBlockState(x, localY, z).is(Blocks.WATER)) {
-                            levels.add((long) (sectionBaseY + localY));
+                            levels.add(sectionBaseY + localY);
                             found = true;
                             break;
                         }
@@ -217,8 +218,7 @@ public final class EndIslandStructures {
                 }
             }
         }
-        marks.floodedend$setLegacyFloodWaterLevels(
-                levels.stream().mapToLong(Long::longValue).toArray());
+        marks.floodedend$setLegacyFloodWaterLevels(levels.toLongArray());
     }
 
     private static boolean isShip(final StructurePiece piece) {
