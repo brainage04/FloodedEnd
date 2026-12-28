@@ -33,6 +33,7 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.EmptyLevelChunk;
 import net.minecraft.world.level.chunk.ImposterProtoChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.status.ChunkPyramid;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -173,25 +174,63 @@ public final class EndIslandRegionAssertions {
                     startPos,
                     startChunk);
             final CompoundTag saved = SerializableChunkData.copyOf(end, writtenChunk).write();
+            helper.assertTrue(
+                    saved.getCompoundOrEmpty("structures")
+                            .getLongArray("FloodedEndMooredReferences")
+                            .map(references -> references.length > 0)
+                            .orElse(false),
+                    "the saved chunk records its moored reference");
             final ChunkAccess reloaded = reloadedChunk(end, writtenPos, saved.copy());
+            removeWater((LevelChunk) reloaded, end);
             final CompoundTag legacyTag = saved.copy();
             legacyTag
                     .getCompound("structures")
                     .ifPresent(structures -> structures.remove("FloodedEndMooredReferences"));
             final ChunkAccess legacy = reloadedChunk(end, writtenPos, legacyTag);
-            final CompoundTag checkedEmptyTag = saved.copy();
-            checkedEmptyTag
-                    .getCompound("structures")
-                    .ifPresent(
-                            structures ->
-                                    structures.putLongArray(
-                                            "FloodedEndMooredReferences", new long[0]));
+            final ChunkAccess vanillaDry = reloadedChunk(end, writtenPos, legacyTag.copy());
+            removeWater((LevelChunk) vanillaDry, end);
+            helper.assertTrue(!containsWater(vanillaDry), "the vanilla fixture has no water");
+            writtenChunk.setAllStarts(Map.of());
+            writtenChunk.setAllReferences(Map.of());
+            startChunk.setStartForStructure(
+                    city,
+                    new StructureStart(
+                            city,
+                            startPos,
+                            0,
+                            new PiecesContainer(
+                                    List.of(
+                                            new EndCityPieces.EndCityPiece(
+                                                    end.getStructureTemplateManager(),
+                                                    "ship",
+                                                    new BlockPos(
+                                                            writtenPos.getMinBlockX(),
+                                                            150,
+                                                            writtenPos.getMinBlockZ()),
+                                                    Rotation.NONE,
+                                                    true)))));
+            createReferences(
+                    end,
+                    end.getChunkSource().getGenerator(),
+                    writtenPos,
+                    writtenChunk,
+                    startPos,
+                    startChunk);
+            final CompoundTag checkedEmptyTag =
+                    SerializableChunkData.copyOf(end, writtenChunk).write();
+            helper.assertTrue(
+                    checkedEmptyTag
+                            .getCompoundOrEmpty("structures")
+                            .getLongArray("FloodedEndMooredReferences")
+                            .map(references -> references.length == 0)
+                            .orElse(false),
+                    "the checked chunk records no moored reference");
             final ChunkAccess checkedEmpty = reloadedChunk(end, writtenPos, checkedEmptyTag);
             for (final ChunkAccess written :
                     List.of(
                             reloaded,
                             legacy,
-                            new ImposterProtoChunk((LevelChunk) reloaded, false))) {
+                            new ImposterProtoChunk((LevelChunk) reloaded, true))) {
                 final List<BlockState> hullBefore = hullStates(written, hull);
                 int hullBlocks = 0;
                 for (final BlockState state : hullBefore) {
@@ -219,28 +258,32 @@ public final class EndIslandRegionAssertions {
                                 + " blocks changed: "
                                 + changed.stream().limit(5).toList());
             }
-            final List<BlockState> emptyBefore = hullStates(checkedEmpty, hull);
-            int mountedBlocks = 0;
-            for (final BlockState state : emptyBefore) {
-                if (!state.isAir()) {
-                    mountedBlocks++;
+            for (final ChunkAccess grows : List.of(checkedEmpty, vanillaDry)) {
+                final List<BlockState> before = hullStates(grows, hull);
+                int blocks = 0;
+                for (final BlockState state : before) {
+                    if (!state.isAir()) {
+                        blocks++;
+                    }
                 }
-            }
-            helper.assertTrue(mountedBlocks > 500, "the reloaded checked chunk holds the hull");
-            final WorldGenRegion emptyRegion =
-                    region(end, biome, islandPos, step, islandChunk, writtenPos, checkedEmpty);
-            island.place(emptyRegion, dry, RandomSource.create(2), islandOrigin);
-            final List<BlockState> emptyAfter = hullStates(checkedEmpty, hull);
-            int emptyChanges = 0;
-            for (int i = 0; i < emptyBefore.size(); i++) {
-                if (!emptyBefore.get(i).equals(emptyAfter.get(i))) {
-                    emptyChanges++;
+                helper.assertTrue(blocks > 500, "the reloaded dry chunk holds the hull");
+                final WorldGenRegion emptyRegion =
+                        region(end, biome, islandPos, step, islandChunk, writtenPos, grows);
+                island.place(emptyRegion, dry, RandomSource.create(2), islandOrigin);
+                final List<BlockState> after = hullStates(grows, hull);
+                int changes = 0;
+                for (int i = 0; i < before.size(); i++) {
+                    if (!before.get(i).equals(after.get(i))) {
+                        changes++;
+                    }
                 }
+                helper.assertTrue(
+                        changes > 0,
+                        "a dry chunk without a moored reference still lets a dry island grow through it: "
+                                + (grows == checkedEmpty ? "checked-empty" : "vanilla-dry")
+                                + " changed="
+                                + changes);
             }
-            helper.assertTrue(
-                    emptyChanges > 0,
-                    "a checked chunk with no moored reference still lets a dry island grow through it: changed="
-                            + emptyChanges);
         } finally {
             clear(end, hull.inflatedBy(14));
             islandChunk.setAllStarts(oldIslandStarts);
@@ -307,6 +350,42 @@ public final class EndIslandRegionAssertions {
                             return new FixtureHolder(pos, chunk);
                         });
         return new WorldGenRegion(level, cache, step, centerChunk);
+    }
+
+    private static boolean containsWater(final ChunkAccess chunk) {
+        for (final LevelChunkSection section : chunk.getSections()) {
+            if (section != null && section.maybeHas(state -> state.is(Blocks.WATER))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void removeWater(final LevelChunk chunk, final ServerLevel level) {
+        final LevelChunkSection[] sections = chunk.getSections();
+        for (int index = 0; index < sections.length; index++) {
+            final LevelChunkSection old = sections[index];
+            if (old == null) {
+                continue;
+            }
+            final LevelChunkSection fresh = new LevelChunkSection(level.palettedContainerFactory());
+            fresh.acquire();
+            try {
+                for (int y = 0; y < 16; y++) {
+                    for (int z = 0; z < 16; z++) {
+                        for (int x = 0; x < 16; x++) {
+                            final BlockState state = old.getBlockState(x, y, z);
+                            if (!state.isAir() && !state.is(Blocks.WATER)) {
+                                fresh.setBlockState(x, y, z, state, false);
+                            }
+                        }
+                    }
+                }
+            } finally {
+                fresh.release();
+            }
+            sections[index] = fresh;
+        }
     }
 
     private static Map<Structure, LongSet> copyReferences(final ChunkAccess chunk) {

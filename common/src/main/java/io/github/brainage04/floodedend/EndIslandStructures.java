@@ -9,7 +9,9 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
@@ -19,13 +21,11 @@ import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
 /**
  * Where vanilla's small End island must not write.
  *
- * <p>Vanilla places a chunk's structures before that chunk's own features, but after the features
- * of the chunks generated before it, and a chunk's features may write one chunk around their own
- * ({@code ChunkPyramid.java:23-29}, {@code ChunkGenerator.java:360-400}). An island whose own chunk
- * is decorated after a neighbouring chunk already placed its structures therefore writes into that
- * neighbour after those structures are there, and vanilla's island writes every block of its blob
- * without asking ({@code EndIslandFeature.java:27}): it replaces a moored ship's hull with end
- * stone.
+ * <p>A chunk's features may write one chunk around their own ({@code ChunkPyramid.java:23-29},
+ * {@code ChunkGenerator.java:360-400}). An island whose own chunk is decorated after a neighbouring
+ * chunk already placed its structures therefore writes into that neighbour after those structures
+ * are there, and vanilla's island writes every block of its blob without asking ({@code
+ * EndIslandFeature.java:27}): it replaces a moored ship's hull with end stone.
  */
 public final class EndIslandStructures {
     /**
@@ -192,13 +192,32 @@ public final class EndIslandStructures {
                 }
 
                 if (flooded
-                        || !marks.floodedend$referencesChecked()
-                        || marks.floodedend$isMooredReference(start)) {
+                        || (marks.floodedend$referencesChecked()
+                                ? marks.floodedend$isMooredReference(start)
+                                : hasLegacyFloodWater(chunk))) {
                     return true;
                 }
             }
         }
 
+        return false;
+    }
+
+    private static boolean hasLegacyFloodWater(final ChunkAccess chunk) {
+        for (final LevelChunkSection section : chunk.getSections()) {
+            if (section == null || !section.maybeHas(state -> state.is(Blocks.WATER))) {
+                continue;
+            }
+            for (int y = 0; y < 16; y++) {
+                for (int z = 0; z < 16; z++) {
+                    for (int x = 0; x < 16; x++) {
+                        if (section.getBlockState(x, y, z).is(Blocks.WATER)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
         return false;
     }
 }

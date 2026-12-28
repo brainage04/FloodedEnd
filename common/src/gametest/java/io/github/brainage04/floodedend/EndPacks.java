@@ -123,7 +123,6 @@ final class EndPacks {
                 FeatureFlags.DEFAULT_FLAGS);
     }
 
-    /** Picks the named packs the way world creation and {@code /datapack enable} do. */
     static PackRepository chosen(
             final MinecraftServer server,
             final boolean existingWorld,

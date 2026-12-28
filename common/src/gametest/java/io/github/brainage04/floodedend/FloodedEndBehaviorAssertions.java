@@ -529,7 +529,12 @@ public final class FloodedEndBehaviorAssertions {
                     city,
                     new StructureStart(city, startPos, 0, new PiecesContainer(List.of(piece))));
             EndIslandRegionAssertions.createReferences(
-                    end, generator, written, writtenChunk, startPos, startChunk);
+                    end,
+                    end.getChunkSource().getGenerator(),
+                    written,
+                    writtenChunk,
+                    startPos,
+                    startChunk);
             final List<BlockState> hullBefore = hullStates(end, hull);
             int hullBlocks = 0;
             for (BlockState state : hullBefore) {

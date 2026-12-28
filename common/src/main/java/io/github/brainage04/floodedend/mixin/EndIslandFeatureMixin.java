@@ -20,10 +20,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Keeps a small End island out of the structures already placed around its chunk, the moored ships
- * included. A flooded End keeps out of every structure; a dry End keeps out only of moored ships
- * left in saved chunks after its pack was disabled, so an untouched dry End keeps vanilla's free
- * island growth. See {@link EndIslandStructures} for why the island can reach the structures at
- * all.
+ * included. A flooded End keeps out of every structure; a dry End keeps out of moored ships and of
+ * unchecked chunks that still hold flood water from an earlier save, so a fresh dry End keeps
+ * vanilla's free island growth. See {@link EndIslandStructures} for why the island can reach the
+ * structures at all.
  */
 @Mixin(EndIslandFeature.class)
 public class EndIslandFeatureMixin {

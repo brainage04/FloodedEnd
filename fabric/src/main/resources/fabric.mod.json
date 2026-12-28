@@ -3,7 +3,7 @@
 	"id": "${mod_id}",
 	"version": "${mod_version}",
 	"name": "${mod_name}",
-	"description": "Fills the void between the End's islands with an ocean",
+	"description": "Adds optional data packs that fill the void between the End's islands with an ocean",
 	"authors": [
 		"brainage04"
 	],

@@ -118,7 +118,8 @@ so keeping ships away from that biome would leave most of them in the sky.
 
 FloodedEnd now keeps the island out of every structure piece within `ChunkStatus.MAX_STRUCTURE_DISTANCE` chunks of its
 own chunk when the End is flooded. A dry End keeps out only of structures that hold a moored ship, so vanilla dry
-islands still grow through vanilla structures. The island reads the pieces of the structure starts in that
+islands still grow through vanilla structures, except that an unmarked chunk from an earlier save that still holds
+flood water keeps its protection for saved moored ships. The island reads the pieces of the structure starts in that
 neighbourhood, the same bound that keeps a moored ship inside its city's neighbourhood, and skips a block that lies
 inside one of them. The island keeps growing outside the boxes, so an island next to a ship stops at the piece's
 bounding box instead of replacing it. The box is the whole piece, air included, so an island that overlaps an empty
