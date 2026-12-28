@@ -13,6 +13,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
@@ -37,6 +38,7 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.levelgen.structure.structures.EndCityPieces;
 import net.minecraft.world.level.levelgen.structure.structures.EndCityStructure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
@@ -324,7 +326,8 @@ public final class FloodedEndBehaviorAssertions {
     @ServerGameTest(maxTicks = 100)
     public static void assertSmallEndIslandsKeepOutOfShips(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
-        assertIslandAgainstShip(helper, end, end.getChunkSource().getGenerator(), true, 150, false);
+        assertIslandAgainstShip(
+                helper, end, end.getChunkSource().getGenerator(), true, 150, false, 0, false);
         helper.succeed();
     }
 
@@ -332,7 +335,14 @@ public final class FloodedEndBehaviorAssertions {
     public static void assertDryEndIslandsGrowThroughStructures(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         assertIslandAgainstShip(
-                helper, end, EndPacks.generator(end, EndPacks.dry(end)), false, 80, false);
+                helper,
+                end,
+                EndPacks.generator(end, EndPacks.dry(end)),
+                false,
+                80,
+                false,
+                0,
+                false);
         helper.succeed();
     }
 
@@ -341,8 +351,9 @@ public final class FloodedEndBehaviorAssertions {
             final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         final ChunkGenerator dry = EndPacks.generator(end, EndPacks.dry(end));
-        assertIslandAgainstShip(helper, end, dry, true, 54, true);
-        assertIslandAgainstShip(helper, end, dry, true, 68, false);
+        assertIslandAgainstShip(helper, end, dry, true, 54, true, 0, false);
+        assertIslandAgainstShip(helper, end, dry, true, 68, false, 0, false);
+        assertIslandAgainstShip(helper, end, dry, true, 0, false, 80, true);
         helper.succeed();
     }
 
@@ -352,7 +363,9 @@ public final class FloodedEndBehaviorAssertions {
             final ChunkGenerator generator,
             final boolean keptOut,
             final int shipY,
-            final boolean reloadAfterStart) {
+            final boolean reloadAfterStart,
+            final int moorSeaLevel,
+            final boolean serializeStart) {
         final RegistryAccess access = end.registryAccess();
         final Structure city = cityStructure(access);
         final Feature island = islandFeature(access);
@@ -361,15 +374,46 @@ public final class FloodedEndBehaviorAssertions {
                 templates.getOrCreate(Identifier.withDefaultNamespace("end_city/ship"));
         final StructurePlaceSettings settings =
                 new StructurePlaceSettings().setIgnoreEntities(true);
-        final BlockPos position = new BlockPos(20000, shipY, 20000);
+        var piece =
+                new EndCityPieces.EndCityPiece(
+                        templates,
+                        "ship",
+                        new BlockPos(20000, moorSeaLevel > 0 ? 150 : shipY, 20000),
+                        Rotation.NONE,
+                        true);
+        if (moorSeaLevel > 0) {
+            final ChunkPos moorChunk =
+                    new ChunkPos(
+                            SectionPos.blockToSectionCoord(20000),
+                            SectionPos.blockToSectionCoord(20000));
+            EndShipMooring.moor(
+                    cityContext(end, generator, 1, moorChunk),
+                    List.of(piece),
+                    new EndOcean(moorSeaLevel, Blocks.WATER.defaultBlockState()));
+            helper.assertValueEqual(
+                    piece.getBoundingBox().minY(),
+                    moorSeaLevel - 4,
+                    "production mooring uses the custom waterline");
+        }
         final ChunkPos chunkPos =
                 new ChunkPos(
-                        SectionPos.blockToSectionCoord(position.getX()),
-                        SectionPos.blockToSectionCoord(position.getZ()));
+                        SectionPos.blockToSectionCoord(20000),
+                        SectionPos.blockToSectionCoord(20000));
+        if (serializeStart) {
+            final StructurePieceSerializationContext serialization =
+                    StructurePieceSerializationContext.fromLevel(end);
+            final CompoundTag saved =
+                    new StructureStart(city, chunkPos, 0, new PiecesContainer(List.of(piece)))
+                            .createTag(serialization, chunkPos);
+            final StructureStart loaded =
+                    StructureStart.loadStaticStart(serialization, saved, end.getSeed());
+            helper.assertTrue(
+                    loaded != null && loaded.isValid(), "the saved moored ship start loads");
+            piece = (EndCityPieces.EndCityPiece) loaded.getPieces().getFirst();
+        }
+        final BlockPos position = piece.templatePosition();
         final ChunkAccess chunk = end.getChunk(chunkPos.x(), chunkPos.z());
         final Map<Structure, StructureStart> previousStarts = new HashMap<>(chunk.getAllStarts());
-        final var piece =
-                new EndCityPieces.EndCityPiece(templates, "ship", position, Rotation.NONE, true);
         final BoundingBox hull = piece.getBoundingBox();
         // At the hull's edge, so part of the island lands outside the ship and part inside it.
         final BlockPos islandOrigin =
@@ -592,6 +636,14 @@ public final class FloodedEndBehaviorAssertions {
 
     private static Structure.GenerationContext cityContext(
             final ServerLevel end, final ChunkGenerator generator, final long seed) {
+        return cityContext(end, generator, seed, new ChunkPos(0, 0));
+    }
+
+    private static Structure.GenerationContext cityContext(
+            final ServerLevel end,
+            final ChunkGenerator generator,
+            final long seed,
+            final ChunkPos chunkPos) {
         final RandomState randomState = end.getChunkSource().randomState();
         return new Structure.GenerationContext(
                 end.registryAccess(),
@@ -601,7 +653,7 @@ public final class FloodedEndBehaviorAssertions {
                 randomState,
                 end.getStructureTemplateManager(),
                 seed,
-                new ChunkPos(0, 0),
+                chunkPos,
                 end,
                 biome -> true);
     }

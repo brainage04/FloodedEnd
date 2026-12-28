@@ -6,10 +6,14 @@
     "defaultRequire": 1
   },
   "mixins": [
+    "ChunkAccessMixin",
+    "ChunkGeneratorMixin",
     "EndCityPieceMixin",
     "EndIslandFeatureMixin",
+    "ImposterProtoChunkMixin",
     "MinecraftServerMixin",
     "PackRepositoryMixin",
+    "SerializableChunkDataMixin",
     "TemplateStructurePieceAccessor"
   ]
 }

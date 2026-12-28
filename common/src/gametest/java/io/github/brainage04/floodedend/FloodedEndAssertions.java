@@ -553,6 +553,69 @@ public final class FloodedEndAssertions {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 100)
+    public static void assertFreshServerPackSelectionFollowsVanilla(final GameTestHelper helper) {
+        final MinecraftServer server = helper.getLevel().getServer();
+        final ServerLevel end = server.getLevel(Level.END);
+        final PackRepository available = EndPacks.repository(server);
+        final String flooded = EndPacks.pick(available, EndPacks.FLOODED_PACK).getId();
+        final String drowned = EndPacks.pick(available, EndPacks.DROWNED_PACK).getId();
+        final List<List<String>> selections =
+                List.of(
+                        List.of(flooded),
+                        List.of(drowned),
+                        List.of(flooded, drowned),
+                        List.of(drowned, flooded));
+        for (final List<String> enabled : selections) {
+            final PackRepository packs = EndPacks.repository(server);
+            final WorldDataConfiguration requested =
+                    new WorldDataConfiguration(
+                            new DataPackConfig(enabled, List.of()), FeatureFlags.DEFAULT_FLAGS);
+            final WorldDataConfiguration normalized =
+                    MinecraftServer.configurePackRepository(packs, requested, true, false);
+            final List<String> selected =
+                    packs.getSelectedPacks().stream().map(Pack::getId).toList();
+            final int vanilla = selected.indexOf(BuiltInPackSource.VANILLA_ID);
+            helper.assertTrue(
+                    vanilla >= 0, "a fresh server selection still includes vanilla for " + enabled);
+            for (final String pack : enabled) {
+                helper.assertTrue(
+                        selected.indexOf(pack) > vanilla,
+                        "a selected ocean pack follows vanilla for " + enabled);
+            }
+            if (enabled.contains(flooded) && enabled.contains(drowned)) {
+                helper.assertTrue(
+                        selected.indexOf(drowned) > selected.indexOf(flooded),
+                        "a fresh server with both ocean packs keeps drowned last for " + enabled);
+            }
+            final EndPacks.LoadedEnd loaded = EndPacks.load(server, packs, normalized, false);
+            final int expectedSurface =
+                    enabled.contains(drowned) ? DROWNED_SURFACE_Y : FLOODED_SURFACE_Y;
+            helper.assertValueEqual(
+                    EndOcean.of(loaded.endGenerator()).waterSurfaceY(),
+                    expectedSurface,
+                    "the fresh server End sea for " + enabled);
+            helper.assertTrue(
+                    loaded.endCity() instanceof EndCityAtSea,
+                    "the fresh server End city follows the selected packs for " + enabled);
+            final NoiseColumn firstColumn =
+                    ((NoiseBasedChunkGenerator) loaded.endGenerator())
+                            .getBaseColumn(
+                                    VOID_BLOCK,
+                                    VOID_BLOCK,
+                                    end,
+                                    RandomState.create(
+                                            loaded.registries().lookupOrThrow(Registries.NOISE),
+                                            end.getSeed(),
+                                            loaded.endSettings()));
+            helper.assertTrue(
+                    firstColumn.getBlock(expectedSurface).is(Blocks.WATER)
+                            && firstColumn.getBlock(expectedSurface + 1).isAir(),
+                    "the fresh server first End column has its sea for " + enabled);
+        }
+        helper.succeed();
+    }
+
     private static String lastSelected(final PackRepository packs) {
         String last = "";
         for (final Pack pack : packs.getSelectedPacks()) {

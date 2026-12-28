@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Function;
+import net.minecraft.server.packs.repository.BuiltInPackSource;
 import net.minecraft.world.level.DataPackConfig;
 import net.minecraft.world.level.WorldDataConfiguration;
 
@@ -68,10 +69,18 @@ public final class EndPackOrder {
 
     public static <T> List<T> drownedAfterFlooded(
             final List<T> packs, final Function<T, String> idOf) {
+        final List<T> ordered = new ArrayList<>(packs);
+        final int vanilla = indexOf(ordered, idOf, BuiltInPackSource.VANILLA_ID);
+        final int firstOcean = firstOcean(ordered, idOf);
+        if (firstOcean >= 0 && vanilla > firstOcean) {
+            final T vanillaPack = ordered.remove(vanilla);
+            ordered.add(firstOcean, vanillaPack);
+        }
+
         int flooded = -1;
         int drowned = -1;
-        for (int index = 0; index < packs.size(); index++) {
-            final String id = idOf.apply(packs.get(index));
+        for (int index = 0; index < ordered.size(); index++) {
+            final String id = idOf.apply(ordered.get(index));
             if (isFloodedEnd(id)) {
                 flooded = index;
             } else if (isDrownedEnd(id)) {
@@ -79,13 +88,34 @@ public final class EndPackOrder {
             }
         }
 
-        if (flooded < 0 || drowned < 0 || drowned > flooded) {
-            return packs;
+        if (flooded >= 0 && drowned >= 0 && drowned < flooded) {
+            final T floodedPack = ordered.get(flooded);
+            ordered.set(flooded, ordered.get(drowned));
+            ordered.set(drowned, floodedPack);
         }
 
-        final List<T> ordered = new ArrayList<>(packs);
-        ordered.set(drowned, packs.get(flooded));
-        ordered.set(flooded, packs.get(drowned));
         return ordered;
+    }
+
+    private static <T> int indexOf(
+            final List<T> packs, final Function<T, String> idOf, final String id) {
+        for (int index = 0; index < packs.size(); index++) {
+            if (idOf.apply(packs.get(index)).equals(id)) {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private static <T> int firstOcean(final List<T> packs, final Function<T, String> idOf) {
+        for (int index = 0; index < packs.size(); index++) {
+            final String id = idOf.apply(packs.get(index));
+            if (isFloodedEnd(id) || isDrownedEnd(id)) {
+                return index;
+            }
+        }
+
+        return -1;
     }
 }

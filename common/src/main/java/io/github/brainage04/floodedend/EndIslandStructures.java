@@ -116,7 +116,7 @@ public final class EndIslandStructures {
         return new KeepOut(boxes, beyondTheScan(level, chunkX, chunkZ, flooded));
     }
 
-    private static boolean hasMooredShip(final StructureStart start) {
+    public static boolean hasMooredShip(final StructureStart start) {
         for (StructurePiece piece : start.getPieces()) {
             if (!isShip(piece)) {
                 continue;
@@ -192,6 +192,11 @@ public final class EndIslandStructures {
                 }
 
                 if (flooded) {
+                    return true;
+                }
+
+                if (chunk instanceof MooredChunkReferences marks
+                        && marks.floodedend$isMooredReference(start)) {
                     return true;
                 }
 
