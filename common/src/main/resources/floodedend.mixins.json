@@ -6,8 +6,10 @@
     "defaultRequire": 1
   },
   "mixins": [
+    "EndCityPieceMixin",
     "EndIslandFeatureMixin",
     "MinecraftServerMixin",
-    "PackRepositoryMixin"
+    "PackRepositoryMixin",
+    "TemplateStructurePieceAccessor"
   ]
 }

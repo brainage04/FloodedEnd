@@ -52,8 +52,7 @@ public class EndIslandFeatureMixin {
             final BlockState state,
             final Operation<Void> original,
             @Share("keepOut") final LocalRef<EndIslandStructures.KeepOut> keepOut) {
-        final EndIslandStructures.KeepOut structures = keepOut.get();
-        if (structures == null || !structures.blocks(pos)) {
+        if (!keepOut.get().blocks(pos)) {
             original.call(feature, writer, pos, state);
         }
     }

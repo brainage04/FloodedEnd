@@ -1,5 +1,6 @@
 package io.github.brainage04.floodedend;
 
+import io.github.brainage04.floodedend.mixin.TemplateStructurePieceAccessor;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.List;
@@ -8,14 +9,12 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 /**
  * Where vanilla's small End island must not write.
@@ -30,12 +29,13 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
  */
 public final class EndIslandStructures {
     /**
-     * Vanilla leaves its End ships above the city towers, with hulls at y=130..153 ({@code
-     * docs/THE_END_UNDER_WATER.md:23}). A ship whose hull starts below this height was moored by
-     * one of FloodedEnd's packs: sea level 58 gives a hull from y=54, and sea level 72 gives one
-     * from y=68.
+     * Saved ships from the two shipped packs before moored ships carried a saved marker: sea level
+     * 58 and 72, a water surface one block below the sea level, and {@link
+     * EndShipMooring#SHIP_DRAFT} blocks of draft below the surface.
      */
-    private static final int MOORED_SHIP_MAX_Y = 100;
+    private static final int FLOODED_MOORED_KEEL_Y = 58 - 1 - EndShipMooring.SHIP_DRAFT;
+
+    private static final int DROWNED_MOORED_KEEL_Y = 72 - 1 - EndShipMooring.SHIP_DRAFT;
 
     private EndIslandStructures() {}
 
@@ -83,12 +83,6 @@ public final class EndIslandStructures {
         final int chunkZ = SectionPos.blockToSectionCoord(origin.getZ());
         final int distance = ChunkStatus.MAX_STRUCTURE_DISTANCE;
         final List<BoundingBox> boxes = new ArrayList<>();
-        final StructureTemplate ship =
-                level instanceof ServerLevelAccessor access
-                        ? access.getLevel()
-                                .getStructureTemplateManager()
-                                .getOrCreate(EndShipMooring.SHIP_TEMPLATE)
-                        : null;
         for (int dx = -distance; dx <= distance; dx++) {
             for (int dz = -distance; dz <= distance; dz++) {
                 // A datapack that offsets the island into a neighbouring chunk moves the scan past
@@ -108,7 +102,7 @@ public final class EndIslandStructures {
                 }
 
                 for (StructureStart start : chunk.getAllStarts().values()) {
-                    if (!start.isValid() || !flooded && !hasMooredShip(start, ship)) {
+                    if (!start.isValid() || !flooded && !hasMooredShip(start)) {
                         continue;
                     }
 
@@ -119,23 +113,33 @@ public final class EndIslandStructures {
             }
         }
 
-        return new KeepOut(boxes, beyondTheScan(level, chunkX, chunkZ));
+        return new KeepOut(boxes, beyondTheScan(level, chunkX, chunkZ, flooded));
     }
 
-    private static boolean hasMooredShip(final StructureStart start, final StructureTemplate ship) {
-        if (ship == null) {
-            return false;
-        }
-
+    private static boolean hasMooredShip(final StructureStart start) {
         for (StructurePiece piece : start.getPieces()) {
-            if (piece instanceof TemplateStructurePiece template
-                    && template.template() == ship
-                    && template.getBoundingBox().minY() < MOORED_SHIP_MAX_Y) {
+            if (!isShip(piece)) {
+                continue;
+            }
+
+            if (piece instanceof MooredEndShip moored && moored.floodedend$moored()) {
+                return true;
+            }
+
+            final int minY = piece.getBoundingBox().minY();
+            if (minY == FLOODED_MOORED_KEEL_Y || minY == DROWNED_MOORED_KEEL_Y) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    private static boolean isShip(final StructurePiece piece) {
+        return piece instanceof TemplateStructurePiece template
+                && ((TemplateStructurePieceAccessor) template)
+                        .floodedend$templateName()
+                        .equals(EndShipMooring.SHIP_TEMPLATE_NAME);
     }
 
     /**
@@ -150,7 +154,7 @@ public final class EndIslandStructures {
      * check.
      */
     private static List<ChunkPos> beyondTheScan(
-            final LevelReader level, final int chunkX, final int chunkZ) {
+            final LevelReader level, final int chunkX, final int chunkZ, final boolean flooded) {
         final int distance = ChunkStatus.MAX_STRUCTURE_DISTANCE;
         final List<ChunkPos> beyondTheScan = new ArrayList<>();
         for (int dx = -1; dx <= 1; dx++) {
@@ -164,7 +168,7 @@ public final class EndIslandStructures {
                     continue;
                 }
 
-                if (referencesAStartBeyond(chunk, chunkX, chunkZ, distance)) {
+                if (referencesAStartBeyond(level, chunk, chunkX, chunkZ, distance, flooded)) {
                     beyondTheScan.add(chunk.getPos());
                 }
             }
@@ -174,12 +178,39 @@ public final class EndIslandStructures {
     }
 
     private static boolean referencesAStartBeyond(
-            final ChunkAccess chunk, final int chunkX, final int chunkZ, final int distance) {
+            final LevelReader level,
+            final ChunkAccess chunk,
+            final int chunkX,
+            final int chunkZ,
+            final int distance,
+            final boolean flooded) {
         for (LongSet starts : chunk.getAllReferences().values()) {
             for (long start : starts) {
-                if (Math.abs(ChunkPos.getX(start) - chunkX) > distance
-                        || Math.abs(ChunkPos.getZ(start) - chunkZ) > distance) {
+                if (Math.abs(ChunkPos.getX(start) - chunkX) <= distance
+                        && Math.abs(ChunkPos.getZ(start) - chunkZ) <= distance) {
+                    continue;
+                }
+
+                if (flooded) {
                     return true;
+                }
+
+                final int startX = ChunkPos.getX(start);
+                final int startZ = ChunkPos.getZ(start);
+                if (level instanceof WorldGenRegion region && !region.hasChunk(startX, startZ)) {
+                    continue;
+                }
+
+                final ChunkAccess startChunk =
+                        level.getChunk(startX, startZ, ChunkStatus.STRUCTURE_STARTS, false);
+                if (startChunk == null) {
+                    continue;
+                }
+
+                for (StructureStart structure : startChunk.getAllStarts().values()) {
+                    if (structure.isValid() && hasMooredShip(structure)) {
+                        return true;
+                    }
                 }
             }
         }

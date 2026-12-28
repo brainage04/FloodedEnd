@@ -324,30 +324,26 @@ public final class FloodedEndBehaviorAssertions {
     @ServerGameTest(maxTicks = 100)
     public static void assertSmallEndIslandsKeepOutOfShips(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
-        assertIslandAgainstShip(helper, end, end.getChunkSource().getGenerator(), true, 150);
+        assertIslandAgainstShip(helper, end, end.getChunkSource().getGenerator(), true, 150, false);
+        helper.succeed();
     }
 
-    /** A dry End has no moored ships, so its small islands keep vanilla's free growth. */
     @ServerGameTest(maxTicks = 100)
     public static void assertDryEndIslandsGrowThroughStructures(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         assertIslandAgainstShip(
-                helper, end, EndPacks.generator(end, EndPacks.dry(end)), false, 150);
+                helper, end, EndPacks.generator(end, EndPacks.dry(end)), false, 80, false);
+        helper.succeed();
     }
 
-    /**
-     * A moored ship saved before its pack was disabled is still in its chunk after a restart, so a
-     * dry End's small islands must keep out of that saved ship.
-     */
-    @ServerGameTest(maxTicks = 100)
-    public static void assertDryEndKeepsOutPreviouslyMooredShip(final GameTestHelper helper) {
+    @ServerGameTest(maxTicks = 600)
+    public static void assertDryEndKeepsOutSavedMooredShipsAcrossReload(
+            final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
-        assertIslandAgainstShip(
-                helper,
-                end,
-                EndPacks.generator(end, EndPacks.dry(end)),
-                true,
-                FloodedEndAssertions.FLOODED_SURFACE_Y - 4);
+        final ChunkGenerator dry = EndPacks.generator(end, EndPacks.dry(end));
+        assertIslandAgainstShip(helper, end, dry, true, 54, true);
+        assertIslandAgainstShip(helper, end, dry, true, 68, false);
+        helper.succeed();
     }
 
     private static void assertIslandAgainstShip(
@@ -355,7 +351,8 @@ public final class FloodedEndBehaviorAssertions {
             final ServerLevel end,
             final ChunkGenerator generator,
             final boolean keptOut,
-            final int shipY) {
+            final int shipY,
+            final boolean reloadAfterStart) {
         final RegistryAccess access = end.registryAccess();
         final Structure city = cityStructure(access);
         final Feature island = islandFeature(access);
@@ -364,7 +361,6 @@ public final class FloodedEndBehaviorAssertions {
                 templates.getOrCreate(Identifier.withDefaultNamespace("end_city/ship"));
         final StructurePlaceSettings settings =
                 new StructurePlaceSettings().setIgnoreEntities(true);
-        // Far above the End's terrain and clear of the GameTest structures.
         final BlockPos position = new BlockPos(20000, shipY, 20000);
         final ChunkPos chunkPos =
                 new ChunkPos(
@@ -383,6 +379,12 @@ public final class FloodedEndBehaviorAssertions {
             chunk.setStartForStructure(
                     city,
                     new StructureStart(city, chunkPos, 0, new PiecesContainer(List.of(piece))));
+            if (reloadAfterStart) {
+                end.getServer()
+                        .reloadResources(
+                                List.copyOf(end.getServer().getPackRepository().getSelectedIds()))
+                        .join();
+            }
             final List<BlockState> hullBefore = hullStates(end, hull);
             int hullBlocks = 0;
             for (BlockState state : hullBefore) {
@@ -422,7 +424,6 @@ public final class FloodedEndBehaviorAssertions {
             clear(end, hull.inflatedBy(14));
             chunk.setAllStarts(previousStarts);
         }
-        helper.succeed();
     }
 
     /**
@@ -435,6 +436,21 @@ public final class FloodedEndBehaviorAssertions {
     @ServerGameTest(maxTicks = 100)
     public static void assertIslandKeepsOutOfChunkWhoseStartIsBeyondTheScan(
             final GameTestHelper helper) {
+        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+        assertIslandBeyondScan(helper, end.getChunkSource().getGenerator(), true);
+        helper.succeed();
+    }
+
+    @ServerGameTest(maxTicks = 100)
+    public static void assertDryEndIslandGrowsThroughChunkWhoseStartIsBeyondTheScan(
+            final GameTestHelper helper) {
+        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+        assertIslandBeyondScan(helper, EndPacks.generator(end, EndPacks.dry(end)), false);
+        helper.succeed();
+    }
+
+    private static void assertIslandBeyondScan(
+            final GameTestHelper helper, final ChunkGenerator generator, final boolean keptOut) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         final RegistryAccess access = end.registryAccess();
         final Structure city = cityStructure(access);
@@ -481,8 +497,7 @@ public final class FloodedEndBehaviorAssertions {
                     hullBlocks > 500, "the ship template is in the world before the island runs");
             final int endStoneBefore = endStoneOutside(end, islandOrigin, hull);
 
-            island.place(
-                    end, end.getChunkSource().getGenerator(), RandomSource.create(2), islandOrigin);
+            island.place(end, generator, RandomSource.create(2), islandOrigin);
 
             final List<BlockState> hullAfter = hullStates(end, hull);
             final List<String> changed = new ArrayList<>();
@@ -491,12 +506,19 @@ public final class FloodedEndBehaviorAssertions {
                     changed.add(hullBefore.get(i) + " became " + hullAfter.get(i));
                 }
             }
-            helper.assertTrue(
-                    changed.isEmpty(),
-                    "the island leaves the chunk that holds a start beyond the scan alone, but "
-                            + changed.size()
-                            + " blocks of the ship changed: "
-                            + changed.stream().limit(5).toList());
+            if (keptOut) {
+                helper.assertTrue(
+                        changed.isEmpty(),
+                        "the island leaves the chunk that holds a start beyond the scan alone, but "
+                                + changed.size()
+                                + " blocks of the ship changed: "
+                                + changed.stream().limit(5).toList());
+            } else {
+                helper.assertTrue(
+                        !changed.isEmpty(),
+                        "a dry End island grows through a vanilla structure start beyond the scan "
+                                + "as in vanilla");
+            }
             helper.assertTrue(
                     endStoneOutside(end, islandOrigin, hull) > endStoneBefore,
                     "the island still places its end stone outside the ship");
@@ -505,7 +527,6 @@ public final class FloodedEndBehaviorAssertions {
             writtenChunk.setAllStarts(previousWrittenStarts);
             startChunk.setAllStarts(previousStartChunkStarts);
         }
-        helper.succeed();
     }
 
     private static Structure cityStructure(final RegistryAccess access) {

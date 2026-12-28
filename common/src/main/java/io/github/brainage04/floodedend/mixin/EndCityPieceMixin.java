@@ -1,0 +1,51 @@
+package io.github.brainage04.floodedend.mixin;
+
+import io.github.brainage04.floodedend.MooredEndShip;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
+import net.minecraft.world.level.levelgen.structure.structures.EndCityPieces;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(EndCityPieces.EndCityPiece.class)
+public abstract class EndCityPieceMixin implements MooredEndShip {
+    private static final String MOORED_TAG = "FloodedEndMoored";
+
+    @Unique private boolean floodedend$moored;
+
+    @Override
+    public boolean floodedend$moored() {
+        return this.floodedend$moored;
+    }
+
+    @Override
+    public void floodedend$setMoored() {
+        this.floodedend$moored = true;
+    }
+
+    @Inject(
+            method =
+                    "addAdditionalSaveData(Lnet/minecraft/world/level/levelgen/structure/pieces/StructurePieceSerializationContext;Lnet/minecraft/nbt/CompoundTag;)V",
+            at = @At("TAIL"))
+    private void floodedend$saveMoored(
+            final StructurePieceSerializationContext context,
+            final CompoundTag tag,
+            final CallbackInfo ci) {
+        if (this.floodedend$moored) {
+            tag.putBoolean(MOORED_TAG, true);
+        }
+    }
+
+    @Inject(
+            method =
+                    "<init>(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/nbt/CompoundTag;)V",
+            at = @At("RETURN"))
+    private void floodedend$loadMoored(
+            final StructureTemplateManager manager, final CompoundTag tag, final CallbackInfo ci) {
+        this.floodedend$moored = tag.getBooleanOr(MOORED_TAG, false);
+    }
+}

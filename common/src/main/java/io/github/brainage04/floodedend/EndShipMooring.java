@@ -17,7 +17,8 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 
 public final class EndShipMooring {
     static final Identifier SHIP_TEMPLATE = Identifier.withDefaultNamespace("end_city/ship");
-    private static final int SHIP_DRAFT = 3;
+    static final String SHIP_TEMPLATE_NAME = "ship";
+    static final int SHIP_DRAFT = 3;
 
     /**
      * Measured moorings need 1 to 14 blocks; keeping the reach small also keeps a moored ship
@@ -62,6 +63,9 @@ public final class EndShipMooring {
                     target.getX() - current.getX(),
                     target.getY() - current.getY(),
                     target.getZ() - current.getZ());
+            if (piece instanceof MooredEndShip moored) {
+                moored.floodedend$setMoored();
+            }
         }
     }
 

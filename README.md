@@ -12,7 +12,7 @@ FloodedEnd is a server-side Fabric and NeoForge mod for Minecraft 26.3 that can 
 - **Which dimensions**: only a dimension that generates from the `minecraft:end` noise settings (the End and data pack dimensions reusing them) is changed
 - **Existing chunks**: a pack fills only End chunks generated while it is on, so chunks from before the pack stay dry or keep their water, and where a flooded chunk meets a dry one the water stands as a wall until a block beside it is updated
 - **Existing End cities**: cities generated without a pack keep their ships in the sky
-- **Removing a pack or the mod**: water stays in chunks generated while it was on and later chunks are dry
+- **Removing the last ocean pack or the mod**: water stays in chunks generated while it was on and later chunks are dry
 - **Vanilla clients**: a vanilla client needs nothing for a server that runs FloodedEnd, because the mod ships world generation data and the client renders plain vanilla water
 - **Singleplayer**: install FloodedEnd on the client too, because a singleplayer world runs in an integrated server
 
@@ -36,7 +36,7 @@ Selecting both packs gives Drowned End. Chunks already generated keep their bloc
 
 Other data packs that replace `minecraft:end` noise settings or `minecraft:end_city` can override FloodedEnd's generation.
 
-FloodedEnd gives `minecraft:end_city` its own structure type, `floodedend:end_city`, so mods that change End cities through a mixin into vanilla's `EndCityStructure` no longer affect them. When two mods or data packs replace the same file, the one loaded last wins.
+When either ocean pack is enabled, FloodedEnd gives `minecraft:end_city` its own structure type, `floodedend:end_city`, so mods that change End cities through a mixin into vanilla's `EndCityStructure` no longer affect them. When two mods or data packs replace the same file, the one loaded last wins.
 
 ## Credits
 
