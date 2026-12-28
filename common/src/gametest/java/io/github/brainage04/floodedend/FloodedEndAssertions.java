@@ -57,8 +57,8 @@ public final class FloodedEndAssertions {
     @ServerGameTest(maxTicks = 100)
     public static void assertPacksWaitToBePicked(final GameTestHelper helper) {
         final PackRepository packs = EndPacks.ofNewWorld(helper.getLevel().getServer());
-        final Pack flooded = EndPacks.pick(packs, FloodedEnd.FLOODED_PACK);
-        final Pack drowned = EndPacks.pick(packs, FloodedEnd.DROWNED_PACK);
+        final Pack flooded = EndPacks.pick(packs, EndPacks.FLOODED_PACK);
+        final Pack drowned = EndPacks.pick(packs, EndPacks.DROWNED_PACK);
         for (final Pack pack : List.of(flooded, drowned)) {
             helper.assertTrue(
                     !packs.getSelectedIds().contains(pack.getId()),
@@ -90,7 +90,7 @@ public final class FloodedEndAssertions {
                 EndPacks.settings(
                         end,
                         EndPacks.both(
-                                server, List.of(FloodedEnd.FLOODED_PACK, FloodedEnd.DROWNED_PACK))),
+                                server, List.of(EndPacks.FLOODED_PACK, EndPacks.DROWNED_PACK))),
                 DROWNED_SURFACE_Y);
         assertSea(
                 helper,
@@ -98,7 +98,7 @@ public final class FloodedEndAssertions {
                 EndPacks.settings(
                         end,
                         EndPacks.both(
-                                server, List.of(FloodedEnd.DROWNED_PACK, FloodedEnd.FLOODED_PACK))),
+                                server, List.of(EndPacks.DROWNED_PACK, EndPacks.FLOODED_PACK))),
                 DROWNED_SURFACE_Y);
         helper.succeed();
     }
@@ -112,13 +112,12 @@ public final class FloodedEndAssertions {
                 "a world with neither pack keeps vanilla's End city structure");
         for (final PackRepository packs :
                 List.of(
-                        EndPacks.withSelection(server, List.of(FloodedEnd.FLOODED_PACK), List.of()),
-                        EndPacks.withSelection(server, List.of(FloodedEnd.DROWNED_PACK), List.of()),
+                        EndPacks.withSelection(server, List.of(EndPacks.FLOODED_PACK), List.of()),
+                        EndPacks.withSelection(server, List.of(EndPacks.DROWNED_PACK), List.of()),
                         EndPacks.both(
-                                server, List.of(FloodedEnd.FLOODED_PACK, FloodedEnd.DROWNED_PACK)),
+                                server, List.of(EndPacks.FLOODED_PACK, EndPacks.DROWNED_PACK)),
                         EndPacks.both(
-                                server,
-                                List.of(FloodedEnd.DROWNED_PACK, FloodedEnd.FLOODED_PACK)))) {
+                                server, List.of(EndPacks.DROWNED_PACK, EndPacks.FLOODED_PACK)))) {
             helper.assertTrue(
                     EndPacks.endCity(end, packs) instanceof EndCityAtSea,
                     "a flooded or drowned world uses the flooded End city structure");
@@ -132,9 +131,9 @@ public final class FloodedEndAssertions {
         final PackRepository packs = EndPacks.disabled(end.getServer());
         helper.assertTrue(
                 !packs.getSelectedIds()
-                                .contains(EndPacks.pick(packs, FloodedEnd.FLOODED_PACK).getId())
+                                .contains(EndPacks.pick(packs, EndPacks.FLOODED_PACK).getId())
                         && !packs.getSelectedIds()
-                                .contains(EndPacks.pick(packs, FloodedEnd.DROWNED_PACK).getId()),
+                                .contains(EndPacks.pick(packs, EndPacks.DROWNED_PACK).getId()),
                 "a world that disables both packs keeps both disabled");
         assertDry(helper, end, EndPacks.readSettings(end, packs));
         helper.succeed();
@@ -151,16 +150,16 @@ public final class FloodedEndAssertions {
         final List<List<String>> selections =
                 List.of(
                         List.of(),
-                        List.of(FloodedEnd.FLOODED_PACK),
-                        List.of(FloodedEnd.DROWNED_PACK),
-                        List.of(FloodedEnd.FLOODED_PACK, FloodedEnd.DROWNED_PACK));
+                        List.of(EndPacks.FLOODED_PACK),
+                        List.of(EndPacks.DROWNED_PACK),
+                        List.of(EndPacks.FLOODED_PACK, EndPacks.DROWNED_PACK));
         for (final List<String> enabled : selections) {
             final EndPacks.LoadedEnd loaded = EndPacks.load(server, enabled, List.of(), false);
             final boolean expectedDry = enabled.isEmpty();
             final int expectedSurface =
-                    enabled.contains(FloodedEnd.DROWNED_PACK)
+                    enabled.contains(EndPacks.DROWNED_PACK)
                             ? DROWNED_SURFACE_Y
-                            : enabled.contains(FloodedEnd.FLOODED_PACK) ? FLOODED_SURFACE_Y : -1;
+                            : enabled.contains(EndPacks.FLOODED_PACK) ? FLOODED_SURFACE_Y : -1;
             final EndOcean ocean = EndOcean.of(loaded.endGenerator());
             helper.assertValueEqual(
                     ocean.flooded(),
@@ -222,7 +221,7 @@ public final class FloodedEndAssertions {
                         EndPacks.load(
                                 server,
                                 List.of(),
-                                List.of(FloodedEnd.FLOODED_PACK, FloodedEnd.DROWNED_PACK),
+                                List.of(EndPacks.FLOODED_PACK, EndPacks.DROWNED_PACK),
                                 false);
                 LevelStorageSource.writeWorldGenSettings(
                         initial.registries(),
@@ -235,7 +234,7 @@ public final class FloodedEndAssertions {
                         EndPacks.config(
                                 EndPacks.repository(server),
                                 List.of(),
-                                List.of(FloodedEnd.FLOODED_PACK, FloodedEnd.DROWNED_PACK)));
+                                List.of(EndPacks.FLOODED_PACK, EndPacks.DROWNED_PACK)));
                 Files.createDirectories(access.getDimensionPath(Level.END).resolve("region"));
             }
 
@@ -250,7 +249,7 @@ public final class FloodedEndAssertions {
                     storage,
                     levelId,
                     List.of(),
-                    List.of(FloodedEnd.FLOODED_PACK, FloodedEnd.DROWNED_PACK),
+                    List.of(EndPacks.FLOODED_PACK, EndPacks.DROWNED_PACK),
                     dryStart,
                     List.of());
             runRestartPhase(
@@ -258,8 +257,8 @@ public final class FloodedEndAssertions {
                     server,
                     storage,
                     levelId,
-                    List.of(FloodedEnd.FLOODED_PACK),
-                    List.of(FloodedEnd.DROWNED_PACK),
+                    List.of(EndPacks.FLOODED_PACK),
+                    List.of(EndPacks.DROWNED_PACK),
                     flooded,
                     List.of(dryStart));
             runRestartPhase(
@@ -267,7 +266,7 @@ public final class FloodedEndAssertions {
                     server,
                     storage,
                     levelId,
-                    List.of(FloodedEnd.FLOODED_PACK, FloodedEnd.DROWNED_PACK),
+                    List.of(EndPacks.FLOODED_PACK, EndPacks.DROWNED_PACK),
                     List.of(),
                     both,
                     List.of(dryStart, flooded));
@@ -276,8 +275,8 @@ public final class FloodedEndAssertions {
                     server,
                     storage,
                     levelId,
-                    List.of(FloodedEnd.DROWNED_PACK),
-                    List.of(FloodedEnd.FLOODED_PACK),
+                    List.of(EndPacks.DROWNED_PACK),
+                    List.of(EndPacks.FLOODED_PACK),
                     drowned,
                     List.of(dryStart, flooded, both));
             runRestartPhase(
@@ -286,7 +285,7 @@ public final class FloodedEndAssertions {
                     storage,
                     levelId,
                     List.of(),
-                    List.of(FloodedEnd.FLOODED_PACK, FloodedEnd.DROWNED_PACK),
+                    List.of(EndPacks.FLOODED_PACK, EndPacks.DROWNED_PACK),
                     disabled,
                     List.of(dryStart, flooded, both, drowned));
         } catch (final IOException error) {
@@ -391,7 +390,7 @@ public final class FloodedEndAssertions {
         final ServerLevel end = server.getLevel(Level.END);
         final PackRepository packs = EndPacks.repository(server);
         final String legacy = EndPacks.legacyDrownedId(packs);
-        final String current = EndPacks.pick(packs, FloodedEnd.DROWNED_PACK).getId();
+        final String current = EndPacks.pick(packs, EndPacks.DROWNED_PACK).getId();
         final var config =
                 new WorldDataConfiguration(
                         new DataPackConfig(List.of("vanilla", legacy), List.of()),
@@ -415,28 +414,20 @@ public final class FloodedEndAssertions {
     @ServerGameTest(maxTicks = 100)
     public static void assertPackOrderPlacesDrownedLast(final GameTestHelper helper) {
         final PackRepository packs = EndPacks.repository(helper.getLevel().getServer());
-        final String flooded = EndPacks.pick(packs, FloodedEnd.FLOODED_PACK).getId();
-        final String drowned = EndPacks.pick(packs, FloodedEnd.DROWNED_PACK).getId();
-        packs.setSelected(List.of("vanilla"));
+        final String flooded = EndPacks.pick(packs, EndPacks.FLOODED_PACK).getId();
+        final String drowned = EndPacks.pick(packs, EndPacks.DROWNED_PACK).getId();
+        packs.setSelected(DataPackConfig.DEFAULT.getEnabled());
         helper.assertTrue(packs.addPack(flooded), "the flooded pack is added");
         helper.assertTrue(packs.addPack(drowned), "the drowned pack is added after it");
         helper.assertValueEqual(
                 lastSelected(packs), drowned, "adding drowned after flooded keeps drowned last");
-        packs.setSelected(List.of("vanilla"));
+        packs.setSelected(DataPackConfig.DEFAULT.getEnabled());
         helper.assertTrue(packs.addPack(drowned), "the drowned pack is added first");
         helper.assertTrue(packs.addPack(flooded), "the flooded pack is added after it");
         helper.assertValueEqual(
                 lastSelected(packs),
                 drowned,
                 "adding flooded after drowned still keeps drowned last");
-        helper.assertValueEqual(
-                EndPackOrder.drownedAfterFloodedIds(List.of(flooded, drowned)).getLast(),
-                drowned,
-                "the resource reload order puts drowned last from flooded first");
-        helper.assertValueEqual(
-                EndPackOrder.drownedAfterFloodedIds(List.of(drowned, flooded)).getLast(),
-                drowned,
-                "the resource reload order puts drowned last from drowned first");
         helper.succeed();
     }
 
@@ -448,7 +439,8 @@ public final class FloodedEndAssertions {
         return last;
     }
 
-    @SuppressWarnings("deprecation") // deprecated-api: PrimaryLevelData.parse needs this field
+    // deprecated-api: PrimaryLevelData.parse needs this field (PrimaryLevelData.java:94-98, 26.3)
+    @SuppressWarnings("deprecation")
     private static void saveLevelConfig(
             final MinecraftServer server,
             final LevelStorageSource.LevelStorageAccess access,

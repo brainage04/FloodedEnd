@@ -45,6 +45,8 @@ import net.minecraft.world.level.validation.DirectoryValidator;
  * every pack on, so these helpers build the same fresh pack repo a new world or a restart builds.
  */
 final class EndPacks {
+    static final String FLOODED_PACK = "flooded_end";
+    static final String DROWNED_PACK = "drowned_end";
     static final Identifier END_SETTINGS =
             Identifier.withDefaultNamespace("worldgen/noise_settings/end.json");
     static final Identifier END_CITY =
@@ -69,11 +71,8 @@ final class EndPacks {
     }
 
     private static boolean matches(final String id, final String name) {
-        if (FloodedEnd.FLOODED_PACK.equals(name)) {
-            return EndPackOrder.isFloodedEnd(id);
-        }
-
-        return EndPackOrder.isDrownedEnd(id);
+        return id.equals(FloodedEnd.MOD_ID + ":" + name)
+                || id.equals("mod/" + FloodedEnd.MOD_ID + ":resourcepacks/" + name);
     }
 
     static Pack pick(final PackRepository packs, final String name) {
@@ -130,24 +129,20 @@ final class EndPacks {
     }
 
     static PackRepository disabled(final MinecraftServer server) {
-        return withSelection(
-                server, List.of(), List.of(FloodedEnd.FLOODED_PACK, FloodedEnd.DROWNED_PACK));
+        return withSelection(server, List.of(), List.of(FLOODED_PACK, DROWNED_PACK));
     }
 
     static String legacyDrownedId(final PackRepository packs) {
-        final String current = pick(packs, FloodedEnd.DROWNED_PACK).getId();
-        return current.substring(0, current.length() - FloodedEnd.DROWNED_PACK.length())
-                + "drowned";
+        final String current = pick(packs, DROWNED_PACK).getId();
+        return current.substring(0, current.length() - DROWNED_PACK.length()) + "drowned";
     }
 
     static NoiseGeneratorSettings flooded(final ServerLevel end) {
-        return settings(
-                end, withSelection(end.getServer(), List.of(FloodedEnd.FLOODED_PACK), List.of()));
+        return settings(end, withSelection(end.getServer(), List.of(FLOODED_PACK), List.of()));
     }
 
     static NoiseGeneratorSettings drowned(final ServerLevel end) {
-        return settings(
-                end, withSelection(end.getServer(), List.of(FloodedEnd.DROWNED_PACK), List.of()));
+        return settings(end, withSelection(end.getServer(), List.of(DROWNED_PACK), List.of()));
     }
 
     static NoiseGeneratorSettings dry(final ServerLevel end) {
