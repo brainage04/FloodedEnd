@@ -26,6 +26,10 @@ public record EndOcean(int seaLevel, BlockState fluid) {
         return new EndOcean(0, Blocks.AIR.defaultBlockState());
     }
 
+    public static boolean isEndGenerator(final ChunkGenerator generator) {
+        return generatesFromEndSettings(generator);
+    }
+
     private static boolean generatesFromEndSettings(final ChunkGenerator generator) {
         return generator instanceof NoiseBasedChunkGenerator noise
                 && noise.stable(NoiseGeneratorSettings.END);

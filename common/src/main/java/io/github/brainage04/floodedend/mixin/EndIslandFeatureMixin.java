@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import io.github.brainage04.floodedend.EndIslandStructures;
+import io.github.brainage04.floodedend.EndOcean;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LevelWriter;
@@ -19,7 +20,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Keeps a small End island out of the structures already placed around its chunk, the moored ships
- * included. See {@link EndIslandStructures} for why the island can reach them at all.
+ * included. A flooded End and any dimension using another generator keep out of every structure; a
+ * dry End keeps out of moored ships and of unchecked chunks that still hold flood water from an
+ * earlier save, so a fresh dry End keeps vanilla's free island growth. See {@link
+ * EndIslandStructures} for why the island can reach the structures at all.
  */
 @Mixin(EndIslandFeature.class)
 public class EndIslandFeatureMixin {
@@ -31,7 +35,9 @@ public class EndIslandFeatureMixin {
             final BlockPos origin,
             final CallbackInfoReturnable<Boolean> cir,
             @Share("keepOut") final LocalRef<EndIslandStructures.KeepOut> keepOut) {
-        keepOut.set(EndIslandStructures.keepOut(level, origin));
+        final boolean protectAll =
+                !EndOcean.isEndGenerator(generator) || EndOcean.of(generator).flooded();
+        keepOut.set(EndIslandStructures.keepOut(level, origin, protectAll));
     }
 
     @WrapOperation(

@@ -3,6 +3,7 @@ package io.github.brainage04.floodedend.neoforge;
 import io.github.brainage04.floodedend.EndCityAtSea;
 import io.github.brainage04.floodedend.FloodedEnd;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackSource;
@@ -24,13 +25,31 @@ public final class FloodedEndNeoForge {
                                 () -> EndCityAtSea.TYPE));
         modBus.addListener(
                 AddPackFindersEvent.class,
-                event ->
-                        event.addPackFinders(
-                                FloodedEnd.of("resourcepacks/" + FloodedEnd.DROWNED_PACK),
-                                PackType.SERVER_DATA,
-                                FloodedEnd.DROWNED_PACK_TITLE,
-                                PackSource.FEATURE,
-                                false,
-                                Pack.Position.TOP));
+                event -> {
+                    addPack(
+                            event,
+                            FloodedEnd.FLOODED_PACK,
+                            FloodedEnd.FLOODED_PACK_TITLE,
+                            Pack.Position.TOP);
+                    addPack(
+                            event,
+                            FloodedEnd.DROWNED_PACK,
+                            FloodedEnd.DROWNED_PACK_TITLE,
+                            Pack.Position.TOP);
+                });
+    }
+
+    private static void addPack(
+            final AddPackFindersEvent event,
+            final String name,
+            final Component title,
+            final Pack.Position position) {
+        event.addPackFinders(
+                FloodedEnd.of("resourcepacks/" + name),
+                PackType.SERVER_DATA,
+                title,
+                PackSource.FEATURE,
+                false,
+                position);
     }
 }

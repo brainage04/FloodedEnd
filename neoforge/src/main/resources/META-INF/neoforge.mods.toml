@@ -10,7 +10,7 @@ displayName="FloodedEnd"
 iconFile="assets/floodedend/icon.png"
 displayURL="https://github.com/brainage04/FloodedEnd"
 authors="brainage04"
-description='''Fills the void between the End's islands with an ocean'''
+description='''Adds optional data packs that fill the void between the End's islands with an ocean'''
 
 [[mixins]]
 config="floodedend.mixins.json"
