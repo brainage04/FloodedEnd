@@ -2,7 +2,7 @@
 # Press F2 in the owned client and move the new native screenshot where it belongs.
 # usage: shoot.sh <name> [destination directory under the captures folder, default renders]
 set -eu
-CAP=/home/thomas/01_TM/Coding/Websites/brainage04.github.io/.local-icon-variants/round3/captures-floodedend
+CAP=<local-icon-variants>/round3/captures-floodedend
 export DISPLAY=:213
 name=$1
 dest=${2:-renders}

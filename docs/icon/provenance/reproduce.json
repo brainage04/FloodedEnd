@@ -1,5 +1,5 @@
 {
-  "mod": "/home/thomas/01_TM/Coding/Minecraft/FloodedEnd at 69f6fd9 (four local commits, no push)",
+  "mod": "../FloodedEnd at 69f6fd9 (four local commits, no push)",
   "worlds": {
     "delivered": "fabric/run/server/FloodProbe, seed 1234567890, End sea level 58, copied to captures-floodedend/runtime/saves/'Flooded End'",
     "drowned": "fabric/run/server/FloodDrowned, seed 1234567890, End sea level 72 from datapacks/floodedend-preset"

@@ -67,8 +67,8 @@
     }
   },
   "untouched": [
-    "/home/thomas/01_TM/Coding/Minecraft/FloodedEnd/The End Used to Be Full of Water [uFRwAIN5jAo].webm",
-    "/home/thomas/01_TM/Coding/Minecraft/FloodedEnd/prompt.txt",
+    "./The End Used to Be Full of Water [uFRwAIN5jAo].webm",
+    "./prompt.txt",
     "every other project under round3/ and the portfolio repository's tracked files"
   ],
   "diskUsage": {
@@ -77,7 +77,7 @@
     "freeSpaceAfter": "352G free on /"
   },
   "git": {
-    "repository": "/home/thomas/01_TM/Coding/Minecraft/FloodedEnd",
+    "repository": ".",
     "commits": 7,
     "pushed": false,
     "workingTree": "clean",
