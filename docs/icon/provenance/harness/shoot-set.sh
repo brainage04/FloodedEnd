@@ -1,7 +1,7 @@
 #!/bin/sh
 # Re-shoot the whole End set from the client: teleport, let the chunks render, capture.
 set -eu
-CAP=/home/thomas/01_TM/Coding/Websites/brainage04.github.io/.local-icon-variants/round3/captures-floodedend
+CAP=<local-icon-variants>/round3/captures-floodedend
 PY="PYTHONPATH=/nix/store/4v9j9wbzyhrlx9980ygbr812313mazy0-python3.13-pillow-12.3.0/lib/python3.13/site-packages python3"
 
 shoot() {

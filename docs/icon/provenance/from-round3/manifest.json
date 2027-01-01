@@ -39,7 +39,7 @@
       "label": "Owner-selected conventions hub",
       "path": "blender-ab/conventions2-selected-owner-layout.png",
       "method": "Headless Blender CLI, Cycles CPU, 2 threads, CPUWeight=20, shared quota<=3 cores; exact reference scene camera and shader with canonical client-jar block models",
-      "source": "Minecraft 26.2 client assets from /home/thomas/.gradle/caches/fabric-loom/26.2/minecraft-merged.jar; blender-q/modern-hub-down-left-1.blend and facing-table.json; see asset-provenance.json and source-snapshot.json",
+      "source": "Minecraft 26.2 client assets from <gradle-home>/caches/fabric-loom/26.2/minecraft-merged.jar; blender-q/modern-hub-down-left-1.blend and facing-table.json; see asset-provenance.json and source-snapshot.json",
       "notes": "Owner-selected exact block layout, replacing and retiring all five earlier conventions2 candidates. Exact owner-specified layout: crafting table in the middle; redstone lamp top-left; note block top-center; observer top-right; target bottom-left; jukebox bottom-center; lectern bottom-right. Middle-left and middle-right remain empty. Preserves the approved modern template camera, scale, seven-slot floating arrangement, background, materials and lighting. Exact modern camera, seven slot positions, unit block scale, vanilla daylight shader and near-black reference background retained; no floor, architecture, connectors, effects or text. Measured yaw 45.000000000 degrees, pitch 35.264395260 degrees; zero camera delta from modern reference. Blender 5.1.1; Cycles CPU; 32 samples; 2.154895s. Saved .py, packed .blend, metadata and verification accompany this 1024x1024 PNG. Scripts are saved untracked and hash-recorded, not committed, per local-only policy.",
       "kind": "blender-ab",
       "dimensions": [
@@ -56,7 +56,7 @@
       "label": "ice-skates-improved-01",
       "path": "blender-f/ice-skates-improved-01.png",
       "method": "Blender 5.1.1 / Cycles CPU / 64 samples / headless -noaudio",
-      "source": "/home/thomas/01_TM/Coding/Minecraft/IceSkates/common/src/main/generated/assets/ice_skates/models/item/ice_skates.json; /home/thomas/01_TM/Coding/Minecraft/IceSkates/common/src/main/generated/assets/ice_skates/items/ice_skates.json; /home/thomas/01_TM/Coding/Minecraft/IceSkates/common/src/main/resources/assets/ice_skates/textures/item/ice_skates.png; /home/thomas/01_TM/Coding/Minecraft/IceSkates/common/src/main/resources/assets/ice_skates/textures/item/ice_skates_overlay.png; /home/thomas/01_TM/Coding/Minecraft/IceSkates/common/src/main/resources/assets/ice_skates/textures/item/roller_skate_wheels.png; /home/thomas/01_TM/Coding/Minecraft/IceSkates/common/src/main/resources/assets/ice_skates/textures/item/ice_skate_blades.png",
+      "source": "../IceSkates/common/src/main/generated/assets/ice_skates/models/item/ice_skates.json; ../IceSkates/common/src/main/generated/assets/ice_skates/items/ice_skates.json; ../IceSkates/common/src/main/resources/assets/ice_skates/textures/item/ice_skates.png; ../IceSkates/common/src/main/resources/assets/ice_skates/textures/item/ice_skates_overlay.png; ../IceSkates/common/src/main/resources/assets/ice_skates/textures/item/roller_skate_wheels.png; ../IceSkates/common/src/main/resources/assets/ice_skates/textures/item/ice_skate_blades.png",
       "notes": "Explicit new volumetric voxel-model proposal, not current mod geometry. Open cuffs, restrained dyed real texture palette, two straps and buckles per boot, thin central silver blade and two supports per boot. Exact changes and per-part UV/coordinates: blender-f/improvements.json and image metadata. Candidate 1: cool slate, right isometric. 1024x1024 PNG; Blender 5.1.1; CYCLES CPU; 64 samples; 34.003 seconds. Scene blender-f/ice-skates-improved-01.blend; script blender-f/ice-skates-improved-01.py; metadata blender-f/ice-skates-improved-01-metadata.json. Packed source texture hashes and ray-visible composition validated in blender-f/verification.json.",
       "kind": "blender-f",
       "dimensions": [
@@ -73,7 +73,7 @@
       "label": "roller-skates-improved-02",
       "path": "blender-f/roller-skates-improved-02.png",
       "method": "Blender 5.1.1 / Cycles CPU / 64 samples / headless -noaudio",
-      "source": "/home/thomas/01_TM/Coding/Minecraft/IceSkates/common/src/main/generated/assets/ice_skates/models/item/roller_skates.json; /home/thomas/01_TM/Coding/Minecraft/IceSkates/common/src/main/generated/assets/ice_skates/items/roller_skates.json; /home/thomas/01_TM/Coding/Minecraft/IceSkates/common/src/main/resources/assets/ice_skates/textures/item/roller_skates_overlay.png; /home/thomas/01_TM/Coding/Minecraft/IceSkates/common/src/main/resources/assets/ice_skates/textures/item/roller_skates.png; /home/thomas/01_TM/Coding/Minecraft/IceSkates/common/src/main/resources/assets/ice_skates/textures/item/roller_skate_wheels.png; /home/thomas/01_TM/Coding/Minecraft/IceSkates/common/src/main/resources/assets/ice_skates/textures/item/ice_skate_blades.png",
+      "source": "../IceSkates/common/src/main/generated/assets/ice_skates/models/item/roller_skates.json; ../IceSkates/common/src/main/generated/assets/ice_skates/items/roller_skates.json; ../IceSkates/common/src/main/resources/assets/ice_skates/textures/item/roller_skates_overlay.png; ../IceSkates/common/src/main/resources/assets/ice_skates/textures/item/roller_skates.png; ../IceSkates/common/src/main/resources/assets/ice_skates/textures/item/roller_skate_wheels.png; ../IceSkates/common/src/main/resources/assets/ice_skates/textures/item/ice_skate_blades.png",
       "notes": "Explicit new volumetric voxel-model proposal, not current mod geometry. Open cuffs, restrained dyed real texture palette, two straps and buckles per boot, four stepped quad wheels per boot. Exact changes and per-part UV/coordinates: blender-f/improvements.json and image metadata. Candidate 2: warm neutral, left isometric. 1024x1024 PNG; Blender 5.1.1; CYCLES CPU; 64 samples; 33.254 seconds. Scene blender-f/roller-skates-improved-02.blend; script blender-f/roller-skates-improved-02.py; metadata blender-f/roller-skates-improved-02-metadata.json. Packed source texture hashes and ray-visible composition validated in blender-f/verification.json.",
       "kind": "blender-f",
       "dimensions": [
@@ -650,7 +650,7 @@
       "label": "Approved NPCAddons head minus plus \u00b7 matched 64 samples",
       "path": "blender-n/brainage-lib-01-matched.png",
       "method": "Blender 5.1.1; headless CLI -noaudio; Cycles CPU; 64 maximum samples (adaptive sampling True, threshold 0.01); 2 threads; 1024\u00d71024 PNG; render duration 27.538648 seconds.",
-      "source": "Approved blender-h/npc-addons-head-2.blend; supplied skin /home/thomas/Downloads/6b252bfa5cbcdd98.png, SHA256 e9ebbeece495d9c96040e235dc865fdb1a530cf6a2243a6c8fcec22e72f03e3f, packed unchanged.",
+      "source": "Approved blender-h/npc-addons-head-2.blend; supplied skin <downloads>/6b252bfa5cbcdd98.png, SHA256 e9ebbeece495d9c96040e235dc865fdb1a530cf6a2243a6c8fcec22e72f03e3f, packed unchanged.",
       "notes": "Exact approved NPCAddons head-2 packed scene minus the two plus bars and their empty parent. Removed plus depth 0.06 block. NMSR-equivalent yaw +45\u00b0, elevation 35.264389682754654\u00b0. All retained geometry/UVs/transforms, supplied skin, materials, camera, lights, world and compositor unchanged, independently verified by saved-blend geometry hashes. Candidate 1 retains approved 64 samples; candidate 2 changes only maximum samples to 128. Script brainage-lib-01-matched.py + author.py and packed brainage-lib-01-matched.blend adjacent; full metadata brainage-lib-01-matched-metadata.json.",
       "kind": "service",
       "dimensions": [
@@ -667,7 +667,7 @@
       "label": "Approved NPCAddons head minus plus \u00b7 refined 128 samples",
       "path": "blender-n/brainage-lib-02-refined.png",
       "method": "Blender 5.1.1; headless CLI -noaudio; Cycles CPU; 128 maximum samples (adaptive sampling True, threshold 0.01); 2 threads; 1024\u00d71024 PNG; render duration 66.193434 seconds.",
-      "source": "Approved blender-h/npc-addons-head-2.blend; supplied skin /home/thomas/Downloads/6b252bfa5cbcdd98.png, SHA256 e9ebbeece495d9c96040e235dc865fdb1a530cf6a2243a6c8fcec22e72f03e3f, packed unchanged.",
+      "source": "Approved blender-h/npc-addons-head-2.blend; supplied skin <downloads>/6b252bfa5cbcdd98.png, SHA256 e9ebbeece495d9c96040e235dc865fdb1a530cf6a2243a6c8fcec22e72f03e3f, packed unchanged.",
       "notes": "Exact approved NPCAddons head-2 packed scene minus the two plus bars and their empty parent. Removed plus depth 0.06 block. NMSR-equivalent yaw +45\u00b0, elevation 35.264389682754654\u00b0. All retained geometry/UVs/transforms, supplied skin, materials, camera, lights, world and compositor unchanged, independently verified by saved-blend geometry hashes. Candidate 1 retains approved 64 samples; candidate 2 changes only maximum samples to 128. Script brainage-lib-02-refined.py + author.py and packed brainage-lib-02-refined.blend adjacent; full metadata brainage-lib-02-refined-metadata.json.",
       "kind": "service",
       "dimensions": [
@@ -3808,7 +3808,7 @@
       "label": "Six-station hub, hexagon platform, Minecraft 26.2 + Programmer Art textures \u2014 Chunky isometric render",
       "path": "captures-recreate2/renders/legacy_a.png",
       "method": "Chunky 2.4.6 standalone, PATH_TRACER, orthographic PARALLEL projection, camera Minecraft yaw 45.0 deg / pitch 35.264 deg (= Chunky yaw 45.000 deg / pitch -54.736 deg, radians in the scene file) at (11.062, 75.061, -10.054), ortho extent (fov) 22.4559 blocks, 220 spp, gamma post-process, sun altitude 0.9 rad azimuth 3.9 rad intensity 1.15 (disc not drawn), texture pack programmer-art-26.2.zip. Build method: scene function scenes:legacy_a in Recreate2 Scenes (world/datapacks/recreate2-scenes/data/scenes/function/legacy_a.mcfunction), executed in the real client with /function scenes:all",
-      "source": "/home/thomas/01_TM/Coding/Websites/brainage04.github.io/.local-icon-variants/round3/captures-recreate2/runtime/saves/Recreate2 Scenes (Minecraft 26.2 Fabric client, void flat world); scene definition scenes/legacy_a.json; datapack captures-recreate2/datapack/recreate2-scenes",
+      "source": "<local-icon-variants>/round3/captures-recreate2/runtime/saves/Recreate2 Scenes (Minecraft 26.2 Fabric client, void flat world); scene definition scenes/legacy_a.json; datapack captures-recreate2/datapack/recreate2-scenes",
       "notes": "exactly one chest and one station per node: crafting_table, furnace, brewing_stand, anvil, enchanting_table, ender_chest; no path/connector blocks (checked in game); nothing under any station but the floor (checked in game); every station placed by /setblock with Minecraft's default state (facing=north), identical for all six. Coordinates: platform origin [0, 64, 0] (floor y=64, one block thick); chest at [0, 65, 0]; six nodes at [[6, 0], [3, 5], [-3, 5], [-6, 0], [-3, -5], [3, -5]]. Renderer: Chunky 2.4.6 (chunky-core) (sha256 c0a39bbb626abc5d...), flags `-render <scene>.json -f -target 220 -threads 14` `-texture packs/programmer-art-26.2.zip`; world staged for Chunky at worlds/scenes-chunky (level.dat + region copies, 26.2 keeps chunks under dimensions/minecraft/overworld/region). Projection: parallel/orthographic, square 1024px frame, content fill 0.8 of the frame. Orientation check: the rendered silhouette matches the model projection of the saved blocks to within 1 px (mask bbox [79, 51, 433, 461] vs model [79, 51, 434, 461]); all 7 of 7 station/chest top faces are brighter than their shaded sides exactly where the model puts them, while the vertically flipped hypothesis scores 1/7 (not upside down). Cropping: equal-margin square crop, crop origin [0, 0], measured margins {'left': 157, 'right': 157, 'top': 102, 'bottom': 102}. In-game verification of the same save: 264/264 block checks passed (station identities, nothing under the stations, no connectors, sampled block states). Evidence: evidence/legacy_a-render.json, evidence/render-verification.json, evidence/scene-build-record.json, scenes/snapshots/legacy_a_mask-24.png, runtime/screenshots/scene-legacy_a-ingame-iso.png",
       "kind": "captures-recreate2",
       "dimensions": [
@@ -3825,7 +3825,7 @@
       "label": "Six-station hub, square 21x21 platform, Minecraft 26.2 + Programmer Art textures \u2014 Chunky isometric render",
       "path": "captures-recreate2/renders/legacy_b.png",
       "method": "Chunky 2.4.6 standalone, PATH_TRACER, orthographic PARALLEL projection, camera Minecraft yaw 45.0 deg / pitch 35.264 deg (= Chunky yaw 45.000 deg / pitch -54.736 deg, radians in the scene file) at (267.069, 75.066, -10.042), ortho extent (fov) 37.1435 blocks, 220 spp, gamma post-process, sun altitude 0.9 rad azimuth 3.9 rad intensity 1.15 (disc not drawn), texture pack programmer-art-26.2.zip. Build method: scene function scenes:legacy_b in Recreate2 Scenes (world/datapacks/recreate2-scenes/data/scenes/function/legacy_b.mcfunction), executed in the real client with /function scenes:all",
-      "source": "/home/thomas/01_TM/Coding/Websites/brainage04.github.io/.local-icon-variants/round3/captures-recreate2/runtime/saves/Recreate2 Scenes (Minecraft 26.2 Fabric client, void flat world); scene definition scenes/legacy_b.json; datapack captures-recreate2/datapack/recreate2-scenes",
+      "source": "<local-icon-variants>/round3/captures-recreate2/runtime/saves/Recreate2 Scenes (Minecraft 26.2 Fabric client, void flat world); scene definition scenes/legacy_b.json; datapack captures-recreate2/datapack/recreate2-scenes",
       "notes": "exactly one chest and one station per node: crafting_table, furnace, brewing_stand, anvil, enchanting_table, ender_chest; no path/connector blocks (checked in game); nothing under any station but the floor (checked in game); every station placed by /setblock with Minecraft's default state (facing=north), identical for all six. Coordinates: platform origin [256, 64, 0] (floor y=64, one block thick); chest at [256, 65, 0]; six nodes at [[262, 0], [259, 5], [253, 5], [250, 0], [253, -5], [259, -5]]. Renderer: Chunky 2.4.6 (chunky-core) (sha256 c0a39bbb626abc5d...), flags `-render <scene>.json -f -target 220 -threads 14` `-texture packs/programmer-art-26.2.zip`; world staged for Chunky at worlds/scenes-chunky (level.dat + region copies, 26.2 keeps chunks under dimensions/minecraft/overworld/region). Projection: parallel/orthographic, square 1024px frame, content fill 0.8 of the frame. Orientation check: the rendered silhouette matches the model projection of the saved blocks to within 1 px (mask bbox [52, 133, 461, 380] vs model [52, 132, 461, 380]); all 7 of 7 station/chest top faces are brighter than their shaded sides exactly where the model puts them, while the vertically flipped hypothesis scores 1/7 (not upside down). Cropping: equal-margin square crop, crop origin [0, 0], measured margins {'left': 103, 'right': 102, 'top': 264, 'bottom': 264}. In-game verification of the same save: 264/264 block checks passed (station identities, nothing under the stations, no connectors, sampled block states). Evidence: evidence/legacy_b-render.json, evidence/render-verification.json, evidence/scene-build-record.json, scenes/snapshots/legacy_b_mask-24.png, runtime/screenshots/scene-legacy_b-ingame-iso.png",
       "kind": "captures-recreate2",
       "dimensions": [
@@ -3842,7 +3842,7 @@
       "label": "Six-station hub, hexagon platform, modern block set \u2014 Chunky isometric render",
       "path": "captures-recreate2/renders/modern_a.png",
       "method": "Chunky 2.4.6 standalone, PATH_TRACER, orthographic PARALLEL projection, camera Minecraft yaw 45.0 deg / pitch 35.264 deg (= Chunky yaw 45.000 deg / pitch -54.736 deg, radians in the scene file) at (11.062, 75.061, 245.946), ortho extent (fov) 22.4559 blocks, 220 spp, gamma post-process, sun altitude 0.9 rad azimuth 3.9 rad intensity 1.15 (disc not drawn), textures from the vanilla 26.2 client jar. Build method: scene function scenes:modern_a in Recreate2 Scenes (world/datapacks/recreate2-scenes/data/scenes/function/modern_a.mcfunction), executed in the real client with /function scenes:all",
-      "source": "/home/thomas/01_TM/Coding/Websites/brainage04.github.io/.local-icon-variants/round3/captures-recreate2/runtime/saves/Recreate2 Scenes (Minecraft 26.2 Fabric client, void flat world); scene definition scenes/modern_a.json; datapack captures-recreate2/datapack/recreate2-scenes",
+      "source": "<local-icon-variants>/round3/captures-recreate2/runtime/saves/Recreate2 Scenes (Minecraft 26.2 Fabric client, void flat world); scene definition scenes/modern_a.json; datapack captures-recreate2/datapack/recreate2-scenes",
       "notes": "exactly one chest and one station per node: crafting_table, blast_furnace, brewing_stand, smithing_table, grindstone, enchanting_table; no path/connector blocks (checked in game); nothing under any station but the floor (checked in game); every station placed by /setblock with Minecraft's default state (facing=north), identical for all six. Coordinates: platform origin [0, 64, 256] (floor y=64, one block thick); chest at [0, 65, 256]; six nodes at [[6, 256], [3, 261], [-3, 261], [-6, 256], [-3, 251], [3, 251]]. Renderer: Chunky 2.4.6 (chunky-core) (sha256 c0a39bbb626abc5d...), flags `-render <scene>.json -f -target 220 -threads 14`; world staged for Chunky at worlds/scenes-chunky (level.dat + region copies, 26.2 keeps chunks under dimensions/minecraft/overworld/region). Projection: parallel/orthographic, square 1024px frame, content fill 0.8 of the frame. Orientation check: the rendered silhouette matches the model projection of the saved blocks to within 1 px (mask bbox [79, 51, 433, 461] vs model [79, 51, 434, 461]); all 6 of 7 station/chest top faces are brighter than their shaded sides exactly where the model puts them, while the vertically flipped hypothesis scores 0/7 (not upside down). Cropping: equal-margin square crop, crop origin [0, 0], measured margins {'left': 157, 'right': 157, 'top': 102, 'bottom': 102}. In-game verification of the same save: 264/264 block checks passed (station identities, nothing under the stations, no connectors, sampled block states). Evidence: evidence/modern_a-render.json, evidence/render-verification.json, evidence/scene-build-record.json, scenes/snapshots/modern_a_mask-24.png, runtime/screenshots/scene-modern_a-ingame-iso.png",
       "kind": "captures-recreate2",
       "dimensions": [
@@ -3859,7 +3859,7 @@
       "label": "Six-station hub, square 21x21 platform, modern block set \u2014 Chunky isometric render",
       "path": "captures-recreate2/renders/modern_b.png",
       "method": "Chunky 2.4.6 standalone, PATH_TRACER, orthographic PARALLEL projection, camera Minecraft yaw 45.0 deg / pitch 35.264 deg (= Chunky yaw 45.000 deg / pitch -54.736 deg, radians in the scene file) at (267.069, 75.066, 245.958), ortho extent (fov) 37.1435 blocks, 220 spp, gamma post-process, sun altitude 0.9 rad azimuth 3.9 rad intensity 1.15 (disc not drawn), textures from the vanilla 26.2 client jar. Build method: scene function scenes:modern_b in Recreate2 Scenes (world/datapacks/recreate2-scenes/data/scenes/function/modern_b.mcfunction), executed in the real client with /function scenes:all",
-      "source": "/home/thomas/01_TM/Coding/Websites/brainage04.github.io/.local-icon-variants/round3/captures-recreate2/runtime/saves/Recreate2 Scenes (Minecraft 26.2 Fabric client, void flat world); scene definition scenes/modern_b.json; datapack captures-recreate2/datapack/recreate2-scenes",
+      "source": "<local-icon-variants>/round3/captures-recreate2/runtime/saves/Recreate2 Scenes (Minecraft 26.2 Fabric client, void flat world); scene definition scenes/modern_b.json; datapack captures-recreate2/datapack/recreate2-scenes",
       "notes": "exactly one chest and one station per node: crafting_table, blast_furnace, brewing_stand, smithing_table, grindstone, enchanting_table; no path/connector blocks (checked in game); nothing under any station but the floor (checked in game); every station placed by /setblock with Minecraft's default state (facing=north), identical for all six. Coordinates: platform origin [256, 64, 256] (floor y=64, one block thick); chest at [256, 65, 256]; six nodes at [[262, 256], [259, 261], [253, 261], [250, 256], [253, 251], [259, 251]]. Renderer: Chunky 2.4.6 (chunky-core) (sha256 c0a39bbb626abc5d...), flags `-render <scene>.json -f -target 220 -threads 14`; world staged for Chunky at worlds/scenes-chunky (level.dat + region copies, 26.2 keeps chunks under dimensions/minecraft/overworld/region). Projection: parallel/orthographic, square 1024px frame, content fill 0.8 of the frame. Orientation check: the rendered silhouette matches the model projection of the saved blocks to within 1 px (mask bbox [52, 133, 461, 380] vs model [52, 132, 461, 380]); all 7 of 7 station/chest top faces are brighter than their shaded sides exactly where the model puts them, while the vertically flipped hypothesis scores 0/7 (not upside down). Cropping: equal-margin square crop, crop origin [0, 0], measured margins {'left': 103, 'right': 102, 'top': 264, 'bottom': 264}. In-game verification of the same save: 264/264 block checks passed (station identities, nothing under the stations, no connectors, sampled block states). Evidence: evidence/modern_b-render.json, evidence/render-verification.json, evidence/scene-build-record.json, scenes/snapshots/modern_b_mask-24.png, runtime/screenshots/scene-modern_b-ingame-iso.png",
       "kind": "captures-recreate2",
       "dimensions": [
@@ -4007,7 +4007,7 @@
       "label": "Dragonspine \u2014 summit and Skyfrost Nail",
       "path": "captures-teyvat/renders/07-dragonspine-skyfrost-nail.png",
       "method": "Real Minecraft 1.21.10 + Fabric 0.18.4 + Iris 1.9.7 + Sodium 0.7.3; owner-provided Blocky Teyvat 5.1.0 world. Native F2 PNG, F1 HUD hidden, spectator camera. Uncropped, unretouched, no compositing or synthetic geometry.",
-      "source": "captures-teyvat/runtime/screenshots/2026-09-16_19.00.26.png; owner archive: /home/thomas/01_TM/Coding/Minecraft/GenshinInMinecraft/wangg_mc/Blocky Teyvat 5.1.0-001.zip",
+      "source": "captures-teyvat/runtime/screenshots/2026-09-16_19.00.26.png; owner archive: ../GenshinInMinecraft/wangg_mc/Blocky Teyvat 5.1.0-001.zip",
       "notes": "Snowy mountain landscape above the shader cloud layer, with the map\u2019s floating blue summit structure and beacon. No geometry has been added or altered.",
       "coordinates": {
         "cameraFeetXYZ": [
@@ -4168,7 +4168,7 @@
       "label": "ice-skates-approved-model-in-game",
       "path": "models-port/ice-skates-ingame.png",
       "method": "Minecraft 26.2 / Fabric / actual in-game OpenGL capture / isolated Xvfb :174 and ModelsPortIsolated audio / 1920x1080 PNG",
-      "source": "/home/thomas/01_TM/Coding/Minecraft/IceSkates @ 90486a9ac11c80fe1855878833dc71e002c9d5ef; blender-f/ice-skates-improved-01.png; blender-f/roller-skates-improved-02.png; blender-f/improvements.json",
+      "source": "../IceSkates @ 90486a9ac11c80fe1855878833dc71e002c9d5ef; blender-f/ice-skates-improved-01.png; blender-f/roller-skates-improved-02.png; blender-f/improvements.json",
       "notes": "Ice pair: exact 52 approved cuboids and independent pair poses, displayed as the real mod item at 5x scale in a private review world. Geometry/UV and packaged texture-byte comparisons: models-port/model-texture-diff.json.",
       "kind": "models-port",
       "dimensions": [
@@ -4185,7 +4185,7 @@
       "label": "roller-skates-approved-model-in-game",
       "path": "models-port/roller-skates-ingame.png",
       "method": "Minecraft 26.2 / Fabric / actual in-game OpenGL capture / isolated Xvfb :174 and ModelsPortIsolated audio / 1920x1080 PNG",
-      "source": "/home/thomas/01_TM/Coding/Minecraft/IceSkates @ 90486a9ac11c80fe1855878833dc71e002c9d5ef; blender-f/ice-skates-improved-01.png; blender-f/roller-skates-improved-02.png; blender-f/improvements.json",
+      "source": "../IceSkates @ 90486a9ac11c80fe1855878833dc71e002c9d5ef; blender-f/ice-skates-improved-01.png; blender-f/roller-skates-improved-02.png; blender-f/improvements.json",
       "notes": "Roller pair: exact 80 approved cuboids, four stepped wheels per boot, silver hubs and toe stops; real mod item displayed at 5x scale. Geometry/UV and packaged texture-byte comparisons: models-port/model-texture-diff.json.",
       "kind": "models-port",
       "dimensions": [
@@ -4202,7 +4202,7 @@
       "label": "skates-independent-worn-poses",
       "path": "models-port/skates-worn-ingame.png",
       "method": "Minecraft 26.2 / Fabric / actual in-game OpenGL capture / isolated Xvfb :174 and ModelsPortIsolated audio / 1920x1080 PNG",
-      "source": "/home/thomas/01_TM/Coding/Minecraft/IceSkates @ 90486a9ac11c80fe1855878833dc71e002c9d5ef; blender-f/ice-skates-improved-01.png; blender-f/roller-skates-improved-02.png; blender-f/improvements.json",
+      "source": "../IceSkates @ 90486a9ac11c80fe1855878833dc71e002c9d5ef; blender-f/ice-skates-improved-01.png; blender-f/roller-skates-improved-02.png; blender-f/improvements.json",
       "notes": "Final built mod: real FEET equipment on two invisible armor stands scaled 3x with distinct left/right leg rotations; not item displays. Geometry/UV and packaged texture-byte comparisons: models-port/model-texture-diff.json.",
       "kind": "models-port",
       "dimensions": [
@@ -4219,7 +4219,7 @@
       "label": "skates-dye-trim-and-glint",
       "path": "models-port/skates-dyed-trimmed-ingame.png",
       "method": "Minecraft 26.2 / Fabric / actual in-game OpenGL capture / isolated Xvfb :174 and ModelsPortIsolated audio / 1920x1080 PNG",
-      "source": "/home/thomas/01_TM/Coding/Minecraft/IceSkates @ 90486a9ac11c80fe1855878833dc71e002c9d5ef; blender-f/ice-skates-improved-01.png; blender-f/roller-skates-improved-02.png; blender-f/improvements.json",
+      "source": "../IceSkates @ 90486a9ac11c80fe1855878833dc71e002c9d5ef; blender-f/ice-skates-improved-01.png; blender-f/roller-skates-improved-02.png; blender-f/improvements.json",
       "notes": "Final built mod: simultaneous green diamond/Sentry roller skates and pink gold/Spire enchanted ice skates. Distinct real smithing-template panel patterns, material-colored rims, unchanged hardware and glint are visible. Geometry/UV and packaged texture-byte comparisons: models-port/model-texture-diff.json.",
       "kind": "models-port",
       "dimensions": [
@@ -4236,7 +4236,7 @@
       "label": "ice-skates-grounded-player",
       "path": "models-port/player-grounded-ice-fixed.png",
       "method": "Minecraft 26.2 / Fabric / actual in-game OpenGL capture / isolated Xvfb :174 and ModelsPortIsolated audio / 1920x1080 PNG",
-      "source": "/home/thomas/01_TM/Coding/Minecraft/IceSkates @ 90486a9ac11c80fe1855878833dc71e002c9d5ef; blender-f/ice-skates-improved-01.png; blender-f/roller-skates-improved-02.png; blender-f/improvements.json",
+      "source": "../IceSkates @ 90486a9ac11c80fe1855878833dc71e002c9d5ef; blender-f/ice-skates-improved-01.png; blender-f/roller-skates-improved-02.png; blender-f/improvements.json",
       "notes": "Final built mod: player equipped with ice skates at floor Y=82. Runners now sit above the floor rather than clipping through it. Whole rendered wearer is raised 3.4/16 blocks; collision and physics are unchanged. Geometry/UV and packaged texture-byte comparisons: models-port/model-texture-diff.json.",
       "kind": "models-port",
       "dimensions": [
@@ -4253,7 +4253,7 @@
       "label": "roller-skates-grounded-player",
       "path": "models-port/player-grounded-roller.png",
       "method": "Minecraft 26.2 / Fabric / actual in-game OpenGL capture / isolated Xvfb :174 and ModelsPortIsolated audio / 1920x1080 PNG",
-      "source": "/home/thomas/01_TM/Coding/Minecraft/IceSkates @ 90486a9ac11c80fe1855878833dc71e002c9d5ef; blender-f/ice-skates-improved-01.png; blender-f/roller-skates-improved-02.png; blender-f/improvements.json",
+      "source": "../IceSkates @ 90486a9ac11c80fe1855878833dc71e002c9d5ef; blender-f/ice-skates-improved-01.png; blender-f/roller-skates-improved-02.png; blender-f/improvements.json",
       "notes": "Final built mod: same player and floor equipped with roller skates. Wheels and toe stop remain above the floor. Whole rendered wearer is raised 4.25/16 blocks; collision and physics are unchanged. Geometry/UV and packaged texture-byte comparisons: models-port/model-texture-diff.json.",
       "kind": "models-port",
       "dimensions": [
@@ -5351,7 +5351,7 @@
         "subject": "Create one original square Minecraft project icon for DimensionStructureVariants. Image 1 is the selected earlier concept for visual guidance. Preserve the selected vivid isometric cross-dimension architecture. Show the same village or structure expressed in Overworld, Nether, and End environments, clearly differentiated materials, coherent matching building geometry. Variation 1: balanced classic three-quarter composition, controlled contrast. No words, watermark, lettering or logos.",
         "input": [
           {
-            "path": "/home/thomas/01_TM/Coding/Websites/brainage04.github.io/.local-icon-variants/images/dimension-structure-variants-a.webp"
+            "path": "<local-icon-variants>/images/dimension-structure-variants-a.webp"
           }
         ],
         "aspect_ratio": "1:1",
@@ -5403,7 +5403,7 @@
         "subject": "Create one original square Minecraft project icon for ModernMinecraftModTemplate. Image 1 is the selected earlier concept for visual guidance. Isometric hub network: exactly one chest center, exactly six outer nodes each carrying ONE different station: crafting table, blast furnace, brewing stand, smithing table, grindstone, enchanting table. Modern vanilla Minecraft textures, clear six radial links. No piles of blocks on nodes. Visually sister icon to legacy template but newer station materials. Variation 1: balanced classic three-quarter composition, controlled contrast. No words, watermark, lettering or logos.",
         "input": [
           {
-            "path": "/home/thomas/01_TM/Coding/Websites/brainage04.github.io/.local-icon-variants/images/legacy-minecraft-mod-template-a.webp"
+            "path": "<local-icon-variants>/images/legacy-minecraft-mod-template-a.webp"
           }
         ],
         "aspect_ratio": "1:1",
