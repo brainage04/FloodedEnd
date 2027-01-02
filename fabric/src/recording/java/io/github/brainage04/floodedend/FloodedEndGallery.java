@@ -203,7 +203,7 @@ public final class FloodedEndGallery implements FabricClientGameTest {
     private static Ship shipAt(final ServerLevel level, final ChunkPos chunk) {
         final StructureTemplate template =
                 level.getStructureTemplateManager()
-                        .getOrCreate(Identifier.withDefaultNamespace("end_city/ship"));
+                        .getOrEmpty(Identifier.withDefaultNamespace("end_city/ship"));
         for (final StructureStart start :
                 level.getChunk(chunk.x(), chunk.z(), ChunkStatus.STRUCTURE_STARTS)
                         .getAllStarts()

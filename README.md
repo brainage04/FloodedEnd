@@ -1,6 +1,6 @@
 # FloodedEnd
 
-FloodedEnd is a server-side Fabric and NeoForge mod for Minecraft 26.3 that puts the ocean back into the End.
+FloodedEnd is a server-side Fabric, NeoForge, and Forge mod for Minecraft 26.4.1 that puts the ocean back into the End.
 
 ## Features
 
@@ -20,15 +20,15 @@ FloodedEnd is a server-side Fabric and NeoForge mod for Minecraft 26.3 that puts
 
 ## Requirements
 
-- Minecraft 26.3
+- Minecraft 26.4.1
 - Java 25+
-- Fabric Loader 0.19.5+ w/ [Fabric API](https://modrinth.com/mod/fabric-api) or NeoForge 26.3.0.99+
+- Fabric Loader 0.20.0+ w/ [Fabric API](https://modrinth.com/mod/fabric-api), NeoForge 26.4.1.0-beta+, or Forge 68.0.0+
 
 ## An existing world or a server
 
 The drowned sea fills only End chunks that are generated while the pack is on.
 
-1. Run `/datapack list available` and find **Drowned End**: `floodedend:drowned` on Fabric, `mod/floodedend:resourcepacks/drowned` on NeoForge.
+1. Run `/datapack list available` and find **Drowned End**: `floodedend:drowned` on Fabric, `mod/floodedend:resourcepacks/drowned` on NeoForge and Forge.
 2. Run `/datapack enable "<name>"`.
 3. Restart the server, or leave the world and open it again.
 

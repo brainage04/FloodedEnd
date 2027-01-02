@@ -87,7 +87,6 @@ final class EndPacks {
             final int seaLevel) {
         return new NoiseGeneratorSettings(
                 new NoiseSettings(minY, height),
-                settings.defaultBlock(),
                 fluid,
                 settings.noiseRouter(),
                 settings.materialRule(),
