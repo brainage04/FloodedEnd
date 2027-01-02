@@ -8,9 +8,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseColumn;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 
@@ -77,7 +77,7 @@ public final class FloodedEndAssertions {
                         VOID_BLOCK,
                         VOID_BLOCK,
                         end,
-                        RandomState.create(
+                        RandomState.createForTesting(
                                 end.registryAccess().lookupOrThrow(Registries.NOISE),
                                 end.getSeed(),
                                 settings));

@@ -39,8 +39,7 @@ public final class EndShipMooring {
             return;
         }
 
-        final StructureTemplate ship =
-                context.structureTemplateManager().getOrCreate(SHIP_TEMPLATE);
+        final StructureTemplate ship = context.structureTemplateManager().getOrEmpty(SHIP_TEMPLATE);
         final int keelY = ocean.waterSurfaceY() - SHIP_DRAFT;
         final BoundingBox area = placeableArea(context);
         for (StructurePiece piece : pieces) {

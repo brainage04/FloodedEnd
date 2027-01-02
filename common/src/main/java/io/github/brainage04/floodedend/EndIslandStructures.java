@@ -86,7 +86,7 @@ public final class EndIslandStructures {
                 }
 
                 for (StructureStart start : chunk.getAllStarts().values()) {
-                    if (!start.isValid()) {
+                    if (start.getPieces().isEmpty()) {
                         continue;
                     }
 

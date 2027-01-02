@@ -65,7 +65,7 @@ public final class FloodedEndBehaviorAssertions {
         helper.assertTrue(ocean.flooded(), "the End generates its ocean");
         for (long seed : new long[] {end.getSeed(), DOCUMENTED_SEED}) {
             final RandomState randomState =
-                    RandomState.create(
+                    RandomState.createForTesting(
                             end.registryAccess().lookupOrThrow(Registries.NOISE),
                             seed,
                             generator.generatorSettings().value());
@@ -108,8 +108,8 @@ public final class FloodedEndBehaviorAssertions {
             final RandomState randomState,
             final int x,
             final int z) {
-        // A heightmap height is the first y above the column's top block.
-        return generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, end, randomState) - 1;
+        return generator.getFirstOccupiedHeight(
+                x, z, Heightmap.Types.OCEAN_FLOOR_WG, end, randomState);
     }
 
     @ServerGameTest(maxTicks = 100)
@@ -383,7 +383,7 @@ public final class FloodedEndBehaviorAssertions {
                                 wet.get(i);
                 if (piece.template()
                         == end.getStructureTemplateManager()
-                                .getOrCreate(Identifier.withDefaultNamespace("end_city/ship"))) {
+                                .getOrEmpty(Identifier.withDefaultNamespace("end_city/ship"))) {
                     ships++;
                 } else {
                     helper.assertValueEqual(
@@ -414,7 +414,7 @@ public final class FloodedEndBehaviorAssertions {
         final Feature island = islandFeature(access);
         final StructureTemplateManager templates = end.getStructureTemplateManager();
         final StructureTemplate ship =
-                templates.getOrCreate(Identifier.withDefaultNamespace("end_city/ship"));
+                templates.getOrEmpty(Identifier.withDefaultNamespace("end_city/ship"));
         final StructurePlaceSettings settings =
                 new StructurePlaceSettings().setIgnoreEntities(true);
         // Far above the End's terrain and clear of the GameTest structures.
@@ -489,7 +489,7 @@ public final class FloodedEndBehaviorAssertions {
         final Feature island = islandFeature(access);
         final StructureTemplateManager templates = end.getStructureTemplateManager();
         final StructureTemplate ship =
-                templates.getOrCreate(Identifier.withDefaultNamespace("end_city/ship"));
+                templates.getOrEmpty(Identifier.withDefaultNamespace("end_city/ship"));
         final StructurePlaceSettings settings =
                 new StructurePlaceSettings().setIgnoreEntities(true);
         // The chunk one east of the island's own; the island's origin sits on its west border.

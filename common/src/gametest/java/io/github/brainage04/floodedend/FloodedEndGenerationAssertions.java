@@ -66,12 +66,12 @@ public final class FloodedEndGenerationAssertions {
                                         .getOrThrow(Biomes.END_HIGHLANDS)),
                         overworld);
         final RandomState randomState =
-                RandomState.create(
+                RandomState.createForTesting(
                         access.lookupOrThrow(Registries.NOISE),
                         FloodedEndBehaviorAssertions.DOCUMENTED_SEED,
                         overworld.value());
         final StructureTemplateManager templates = level.getStructureTemplateManager();
-        final StructureTemplate ship = templates.getOrCreate(SHIP);
+        final StructureTemplate ship = templates.getOrEmpty(SHIP);
         int cities = 0;
         int onWater = 0;
         int ships = 0;
