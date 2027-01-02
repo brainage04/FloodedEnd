@@ -54,7 +54,7 @@ public final class EndCityAtSea extends Structure {
             return Optional.empty();
         }
 
-        final EndOcean ocean = EndOcean.of(context.chunkGenerator());
+        final EndOcean ocean = EndOcean.of(context.chunkGenerator(), context.heightAccessor());
         final Rotation rotation = Rotation.getRandom(context.random());
         final int groundY = lowestGroundY(context, x, z, rotation, ocean);
         if (groundY < MINIMUM_GROUND_Y) {

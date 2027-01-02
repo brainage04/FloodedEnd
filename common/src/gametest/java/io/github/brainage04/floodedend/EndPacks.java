@@ -20,8 +20,10 @@ import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.levelgen.NoiseSettings;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.validation.DirectoryValidator;
 
@@ -66,13 +68,27 @@ final class EndPacks {
         return settings(end, packs);
     }
 
-    @SuppressWarnings("deprecation") // deprecated-api: the constructor needs this field too
     static NoiseGeneratorSettings withSeaLevel(
             final NoiseGeneratorSettings settings, final int seaLevel) {
-        return new NoiseGeneratorSettings(
-                settings.noiseSettings(),
-                settings.defaultBlock(),
+        return withFluidAndRange(
+                settings,
                 settings.defaultFluid(),
+                settings.noiseSettings().minY(),
+                settings.noiseSettings().height(),
+                seaLevel);
+    }
+
+    @SuppressWarnings("deprecation") // deprecated-api: the constructor needs this field too
+    static NoiseGeneratorSettings withFluidAndRange(
+            final NoiseGeneratorSettings settings,
+            final BlockState fluid,
+            final int minY,
+            final int height,
+            final int seaLevel) {
+        return new NoiseGeneratorSettings(
+                new NoiseSettings(minY, height),
+                settings.defaultBlock(),
+                fluid,
                 settings.noiseRouter(),
                 settings.materialRule(),
                 settings.spawnTarget(),

@@ -35,9 +35,14 @@ public final class EndShipMooring {
             final Structure.GenerationContext context,
             final List<StructurePiece> pieces,
             final EndOcean ocean) {
+        if (!ocean.flooded()) {
+            return;
+        }
+
         final StructureTemplate ship =
                 context.structureTemplateManager().getOrCreate(SHIP_TEMPLATE);
         final int keelY = ocean.waterSurfaceY() - SHIP_DRAFT;
+        final BoundingBox area = placeableArea(context);
         for (StructurePiece piece : pieces) {
             if (!(piece instanceof TemplateStructurePiece template)
                     || template.template() != ship) {
@@ -45,16 +50,14 @@ public final class EndShipMooring {
             }
 
             final BlockPos current = template.templatePosition();
-            final Optional<BlockPos> mooring = findMooring(context, template, keelY);
+            if (keelY < ocean.bottomY()) {
+                warnNoMooring(current, ocean);
+                continue;
+            }
+
+            final Optional<BlockPos> mooring = findMooring(context, template, keelY, area);
             if (mooring.isEmpty()) {
-                FloodedEnd.LOGGER.warn(
-                        "FloodedEnd: no water deep enough for the End ship at {}, {} within {} blocks; it stays at "
-                                + "y={} above the End sea, whose surface is y={}.",
-                        current.getX(),
-                        current.getZ(),
-                        MOORING_REACH,
-                        current.getY(),
-                        ocean.waterSurfaceY());
+                warnNoMooring(current, ocean);
                 continue;
             }
 
@@ -64,6 +67,17 @@ public final class EndShipMooring {
                     target.getY() - current.getY(),
                     target.getZ() - current.getZ());
         }
+    }
+
+    private static void warnNoMooring(final BlockPos current, final EndOcean ocean) {
+        FloodedEnd.LOGGER.warn(
+                "FloodedEnd: no water deep enough for the End ship at {}, {} within {} blocks; it stays at "
+                        + "y={} above the End sea, whose surface is y={}.",
+                current.getX(),
+                current.getZ(),
+                MOORING_REACH,
+                current.getY(),
+                ocean.waterSurfaceY());
     }
 
     /**
@@ -98,10 +112,10 @@ public final class EndShipMooring {
     private static Optional<BlockPos> findMooring(
             final Structure.GenerationContext context,
             final TemplateStructurePiece ship,
-            final int keelY) {
+            final int keelY,
+            final BoundingBox area) {
         final BlockPos origin = ship.templatePosition();
         final BoundingBox hull = ship.getBoundingBox();
-        final BoundingBox area = placeableArea(context);
         final Long2IntOpenHashMap seabed = new Long2IntOpenHashMap();
         seabed.defaultReturnValue(Integer.MIN_VALUE);
         for (int reach = 0; reach <= MOORING_REACH; reach += MOORING_STEP) {

@@ -49,7 +49,7 @@ public final class FloodedEndAssertions {
     @ServerGameTest(maxTicks = 100)
     public static void assertGeneratedChunksHoldTheSea(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
-        final int surfaceY = EndOcean.of(end.getChunkSource().getGenerator()).waterSurfaceY();
+        final int surfaceY = EndOcean.of(end.getChunkSource().getGenerator(), end).waterSurfaceY();
         helper.assertTrue(
                 surfaceY == SHIPPED_SURFACE_Y || surfaceY == DROWNED_SURFACE_Y,
                 "the live End has one of the mod's two seas, not a surface at y=" + surfaceY);
@@ -71,7 +71,7 @@ public final class FloodedEndAssertions {
             final int surfaceY) {
         final NoiseBasedChunkGenerator generator = EndPacks.generator(end, settings);
         helper.assertValueEqual(
-                EndOcean.of(generator).waterSurfaceY(), surfaceY, "the sea's surface");
+                EndOcean.of(generator, end).waterSurfaceY(), surfaceY, "the sea's surface");
         final NoiseColumn column =
                 generator.getBaseColumn(
                         VOID_BLOCK,
