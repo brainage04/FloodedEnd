@@ -36,7 +36,7 @@ The drowned sea fills only End chunks that are generated while the pack is on.
 
 ## Compatibility
 
-Other data packs that replace `minecraft:end` noise settings or `minecraft:end_city` can override FloodedEnd's generation.
+Other data packs that replace `minecraft:end` noise settings or `minecraft:end_city` can override FloodedEnd's generation. Ships use the waterline within the generated terrain and dimension height limits, not a sea level above them. A layer too shallow for the keel leaves the ship in the sky.
 
 FloodedEnd gives `minecraft:end_city` its own structure type, `floodedend:end_city`, so mods that change End cities through a mixin into vanilla's `EndCityStructure` no longer affect them. When two mods or data packs replace the same file, the one loaded last wins.
 

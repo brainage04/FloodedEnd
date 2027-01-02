@@ -1,13 +1,20 @@
 package io.github.brainage04.floodedend;
 
+import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 
-/** The sea of an End, read from its live chunk generator, so a data pack can change or drain it. */
-public record EndOcean(int seaLevel, BlockState fluid) {
+/**
+ * The sea of an End, read from its live chunk generator, so a data pack can change or drain it. The
+ * configured level may lie outside the part of the dimension filled by noise generation.
+ */
+public record EndOcean(int seaLevel, BlockState fluid, int bottomY, int topExclusive) {
+    // NoiseBasedChunkGenerator.createFluidPicker uses lava below this height, even for water seas.
+    private static final int LAVA_CEILING = -54;
+
     /**
      * The ocean of a generator that builds its terrain from the {@code minecraft:end} noise
      * settings, the settings FloodedEnd floods. That is vanilla's own test for its End ({@code
@@ -16,27 +23,25 @@ public record EndOcean(int seaLevel, BlockState fluid) {
      * ocean, even one that places End biomes over water, such as the Single Biome world type set to
      * an End biome, which generates from the Overworld's settings ({@code WorldPresets.java:150}).
      */
-    public static EndOcean of(final ChunkGenerator generator) {
-        if (generatesFromEndSettings(generator)) {
-            final NoiseGeneratorSettings settings =
-                    ((NoiseBasedChunkGenerator) generator).generatorSettings().value();
-            return new EndOcean(settings.seaLevel(), settings.defaultFluid());
+    public static EndOcean of(final ChunkGenerator generator, final LevelHeightAccessor dimension) {
+        if (!(generator instanceof NoiseBasedChunkGenerator noise)
+                || !noise.stable(NoiseGeneratorSettings.END)) {
+            return new EndOcean(0, Blocks.AIR.defaultBlockState(), 0, 0);
         }
-
-        return new EndOcean(0, Blocks.AIR.defaultBlockState());
-    }
-
-    private static boolean generatesFromEndSettings(final ChunkGenerator generator) {
-        return generator instanceof NoiseBasedChunkGenerator noise
-                && noise.stable(NoiseGeneratorSettings.END);
+        final NoiseGeneratorSettings settings = noise.generatorSettings().value();
+        final var range = settings.noiseSettings().clampToHeightAccessor(dimension);
+        return new EndOcean(
+                settings.seaLevel(),
+                settings.defaultFluid(),
+                Math.max(range.minY(), LAVA_CEILING),
+                Math.min(settings.seaLevel(), range.minY() + range.height()));
     }
 
     public boolean flooded() {
-        return this.seaLevel > 0 && this.fluid.is(Blocks.WATER);
+        return this.fluid.is(Blocks.WATER) && this.topExclusive > this.bottomY;
     }
 
-    /** Water fills every y below the sea level, so the topmost water block sits one below it. */
     public int waterSurfaceY() {
-        return this.seaLevel - 1;
+        return this.topExclusive - 1;
     }
 }

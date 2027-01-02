@@ -20,6 +20,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -60,7 +61,7 @@ public final class FloodedEndBehaviorAssertions {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         helper.assertTrue(end != null, "the End is loaded");
         final var generator = EndPacks.generator(end, EndPacks.shipped(end));
-        final EndOcean ocean = EndOcean.of(generator);
+        final EndOcean ocean = EndOcean.of(generator, end);
         helper.assertTrue(ocean.flooded(), "the End generates its ocean");
         for (long seed : new long[] {end.getSeed(), DOCUMENTED_SEED}) {
             final RandomState randomState =
@@ -115,8 +116,8 @@ public final class FloodedEndBehaviorAssertions {
     public static void assertShipsMoorAtBothWaterlines(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         final var generator = EndPacks.generator(end, EndPacks.shipped(end));
-        final EndOcean shipped = EndOcean.of(generator);
-        final EndOcean drowned = EndOcean.of(EndPacks.generator(end, EndPacks.drowned(end)));
+        final EndOcean shipped = EndOcean.of(generator, end);
+        final EndOcean drowned = EndOcean.of(EndPacks.generator(end, EndPacks.drowned(end)), end);
         final RandomState randomState = end.getChunkSource().randomState();
         final Structure.GenerationContext context =
                 new Structure.GenerationContext(
@@ -185,11 +186,66 @@ public final class FloodedEndBehaviorAssertions {
                 List.<StructurePiece>of(aboveBuildHeight),
                 EndOcean.of(
                         EndPacks.generator(
-                                end, EndPacks.withSeaLevel(EndPacks.shipped(end), 250))));
+                                end,
+                                EndPacks.withFluidAndRange(
+                                        EndPacks.shipped(end),
+                                        Blocks.WATER.defaultBlockState(),
+                                        0,
+                                        256,
+                                        250)),
+                        end));
         helper.assertValueEqual(
                 aboveBuildHeight.templatePosition(),
                 skyPosition,
                 "a ship whose moored hull would reach above the build height stays where it is");
+        final var highSeaShip =
+                new EndCityPieces.EndCityPiece(
+                        end.getStructureTemplateManager(),
+                        "ship",
+                        new BlockPos(512, 120, 512),
+                        Rotation.NONE,
+                        true);
+        final EndOcean capped =
+                EndOcean.of(
+                        EndPacks.generator(end, EndPacks.withSeaLevel(EndPacks.shipped(end), 250)),
+                        end);
+        EndShipMooring.moor(context, List.<StructurePiece>of(highSeaShip), capped);
+        helper.assertValueEqual(
+                highSeaShip.getBoundingBox().minY(),
+                124,
+                "a waterline above the generated range moors at the real water surface");
+        final var lavaShip =
+                new EndCityPieces.EndCityPiece(
+                        end.getStructureTemplateManager(),
+                        "ship",
+                        new BlockPos(512, 120, 512),
+                        Rotation.NONE,
+                        true);
+        final BlockPos lavaPosition = lavaShip.templatePosition();
+        EndShipMooring.moor(
+                context,
+                List.<StructurePiece>of(lavaShip),
+                new EndOcean(58, Blocks.LAVA.defaultBlockState(), 0, 58));
+        helper.assertValueEqual(
+                lavaShip.templatePosition(),
+                lavaPosition,
+                "a non-water sea leaves the ship where vanilla put it");
+        final EndOcean shallow =
+                EndOcean.of(
+                        EndPacks.generator(
+                                end,
+                                EndPacks.withFluidAndRange(
+                                        EndPacks.shipped(end),
+                                        Blocks.WATER.defaultBlockState(),
+                                        96,
+                                        32,
+                                        98)),
+                        end);
+        EndShipMooring.moor(context, List.of(lavaShip), shallow);
+        helper.assertValueEqual(
+                lavaShip.templatePosition(),
+                lavaPosition,
+                "the keel cannot hang below the bottom of a shallow sea");
         final var coast =
                 new Structure.GenerationContext(
                         end.registryAccess(),
@@ -238,6 +294,35 @@ public final class FloodedEndBehaviorAssertions {
             }
         }
         helper.assertTrue(moored > 0, "the shoreline samples include a moored ship");
+        helper.succeed();
+    }
+
+    @ServerGameTest(maxTicks = 100)
+    public static void assertOceanSurfaceHonoursGeneratedRange(final GameTestHelper helper) {
+        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+        final NoiseGeneratorSettings shipped = EndPacks.shipped(end);
+        final EndOcean ordinary = EndOcean.of(EndPacks.generator(end, shipped), end);
+        helper.assertValueEqual(ordinary.seaLevel(), 58, "the configured sea level");
+        helper.assertValueEqual(ordinary.waterSurfaceY(), 57, "the shipped sea surface");
+        final EndOcean raised =
+                EndOcean.of(EndPacks.generator(end, EndPacks.withSeaLevel(shipped, 250)), end);
+        helper.assertTrue(raised.flooded(), "water still fills the generated End");
+        helper.assertValueEqual(
+                raised.waterSurfaceY(),
+                127,
+                "the water surface stops at the top of the generated End");
+        final LevelHeightAccessor deepEnd = LevelHeightAccessor.create(-64, 192);
+        final var deep = EndPacks.withFluidAndRange(shipped, shipped.defaultFluid(), -64, 192, 0);
+        final var generator = EndPacks.generator(end, deep);
+        final EndOcean belowZero = EndOcean.of(generator, deepEnd);
+        helper.assertTrue(belowZero.flooded(), "water below y=0 floods a deep dimension");
+        helper.assertValueEqual(belowZero.waterSurfaceY(), -1, "the top of a sea at y=0");
+        helper.assertTrue(
+                !EndOcean.of(generator, end).flooded(),
+                "a sea entirely below the dimension does not flood it");
+        final EndOcean lavaOnly =
+                EndOcean.of(EndPacks.generator(end, EndPacks.withSeaLevel(deep, -54)), deepEnd);
+        helper.assertTrue(!lavaOnly.flooded(), "the deep lava layer is not a water sea");
         helper.succeed();
     }
 
